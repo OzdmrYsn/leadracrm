@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Cable, CalendarPlus, Check, MessageSquare, Plus, TriangleAlert } from "lucide-react";
+import { Cable, CalendarPlus, Check, MessageSquare, Plus, TriangleAlert } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
+import { StageFrieze } from "@/components/ui/crm";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
 import { fill, useI18n } from "@/i18n";
 import { dayOf, dayRange, timeOf } from "@/lib/dates";
 import { formatClock, formatMoney } from "@/lib/format";
 import { useConversations, useInsights, useNow, useSession, useTasks } from "@/lib/hooks";
 import type { Stage } from "@/lib/types";
+import { SetupChecklist } from "./setup-checklist";
 
 /** Saat dilimine göre günün selamı: sabah 5-12, gündüz 12-18, akşam 18-5. */
 function greetingKey(hour: number): "morning" | "day" | "evening" {
@@ -62,90 +65,86 @@ export function HomeScreen({ ws }: { ws: string }) {
     { href: `${root}/calendar`, label: h.actionTask, body: h.actionTaskBody, icon: CalendarPlus },
   ] as const;
 
+  // Yoldaki satış bordürün başlığında durur (bordürün toplamıdır); burada yalnız bordürün göstermediği sayılar.
   const stats = [
-    { label: h.statOpen, value: totals ? money(totals.openMinor) : null, detail: totals ? fill(t.insights.leadCount, { count: totals.open }) : "" },
     { label: h.statNew, value: totals ? String(totals.created) : null, detail: h.statWeek },
     { label: h.statWon, value: totals ? money(totals.wonMinor) : null, detail: totals ? fill(h.statWonDetail, { count: totals.won }) : "" },
   ];
-  const pipelineTotal = stages.reduce((sum, stage) => sum + stage.totalMinor, 0);
 
-  const sectionTitle = "text-sm font-bold tracking-wide text-fg uppercase";
-  const sectionLink = "inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-accent underline-offset-4 hover:underline";
+  const sectionTitle = "text-sm font-semibold text-fg";
+  const sectionLink = "rounded-sm text-sm font-medium text-muted underline-offset-4 transition-colors hover:text-fg hover:underline";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <header className="shrink-0 border-b bg-bg">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 md:px-10 md:py-10">
+        <header className="flex flex-col gap-6">
           <div className="flex flex-col gap-1.5">
-            <p className="text-sm font-medium text-muted first-letter:uppercase">{date}</p>
-            <h1 className="font-display text-xl text-balance text-fg md:text-2xl">{firstName ? fill(h.greeting[greetingKey(hour)], { name: firstName }) : h.title}</h1>
-            <p className="max-w-xl text-base text-pretty text-muted">{summary}</p>
+            <h1 className="font-display text-2xl text-balance text-fg">{firstName ? fill(h.greeting[greetingKey(hour)], { name: firstName }) : h.title}</h1>
+            <p className="max-w-xl text-base text-pretty text-muted">
+              <span className="first-letter:uppercase">{date}</span>. {summary}
+            </p>
           </div>
-          <dl className="grid grid-cols-1 divide-y rounded-lg border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            {stats.map((stat) => (
-              <div key={stat.label} className="flex flex-col gap-1 px-4 py-3.5 md:px-5">
+          {/* İki sayı iki pastel kartta durur: yeni lead nane, kazanılan buz mavisi (tanıtım sayfasındaki ritim). */}
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {stats.map((stat, index) => (
+              <div key={stat.label} className={cn("flex flex-col gap-1 rounded-2xl px-5 py-4", index === 0 ? "bg-mkt-mint-card" : "bg-mkt-ice")}>
                 <dt className="text-sm text-muted">{stat.label}</dt>
-                <dd className="font-display text-xl text-fg tabular-nums">{stat.value ?? "…"}</dd>
+                <dd className="text-2xl font-semibold text-fg tabular-nums">{stat.value ?? "…"}</dd>
                 <dd className="text-xs text-muted">{stat.detail}</dd>
               </div>
             ))}
           </dl>
-        </div>
-      </header>
+        </header>
 
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-6 md:px-8 md:py-8">
-        <section aria-labelledby="home-pipeline" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id="home-pipeline" className={sectionTitle}>
-              {h.pipelineTitle}
-            </h2>
+        {session.data?.user.isAdmin ? <SetupChecklist ws={ws} /> : null}
+
+        <section aria-labelledby="home-pipeline" className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 id="home-pipeline" className={sectionTitle}>
+                {h.pipelineTitle}
+              </h2>
+              {totals ? (
+                <p className="flex items-baseline gap-1.5 text-sm text-muted">
+                  <span>{h.statOpen}</span>
+                  <span className="font-semibold text-fg tabular-nums">{money(totals.openMinor)}</span>
+                </p>
+              ) : null}
+            </div>
             <Link href={`${root}/pipelines`} className={sectionLink}>
               {h.openBoard}
-              <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
           {insights.isPending ? (
-            <Skeleton className="h-28 w-full rounded-lg" />
+            <Skeleton className="h-28 w-full rounded-xl" />
           ) : stages.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border-input bg-bg px-4 py-6 text-sm text-muted">{t.insights.stagesNone}</p>
+            <p className="rounded-md border border-dashed border-border-strong bg-bg px-4 py-6 text-sm text-muted">{t.insights.stagesNone}</p>
           ) : (
-            <div className="overflow-clip rounded-lg border bg-bg">
-              {/* Şerit: her aşamanın payı, içindeki tutarla orantılıdır. Süstür; rakamlar aşağıda yazar. */}
-              {pipelineTotal > 0 ? (
-                <div aria-hidden className="flex h-1.5 w-full">
-                  {stages.map((stage) => (
-                    <span key={stage.id} style={{ background: `var(--stage-strong-${stageById.get(stage.id)?.color ?? 8})`, flex: `${stage.totalMinor} 1 0%` }} />
-                  ))}
-                </div>
-              ) : null}
-              <ol className="grid grid-cols-2 divide-x md:flex md:divide-x">
-                {stages.map((stage) => (
-                  <li key={stage.id} className="flex min-w-0 flex-1 flex-col gap-2 border-b px-4 py-3.5 md:border-b-0">
-                    <span className="flex items-center gap-2">
-                      <span aria-hidden className="size-2 shrink-0 rounded-pill" style={{ background: `var(--stage-strong-${stageById.get(stage.id)?.color ?? 8})` }} />
-                      <span className="min-w-0 truncate text-xs font-bold tracking-wide text-fg uppercase">{stage.name}</span>
-                    </span>
-                    <span className="font-display text-lg text-fg tabular-nums">{money(stage.totalMinor)}</span>
-                    <span className="text-xs text-muted">{fill(t.insights.leadCount, { count: stage.count })}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <StageFrieze
+              label={h.pipelineTitle}
+              tiles={stages.map((stage) => ({
+                id: stage.id,
+                name: stage.name,
+                color: stageById.get(stage.id)?.color ?? 8,
+                countLabel: fill(t.insights.leadCount, { count: stage.count }),
+                total: money(stage.totalMinor),
+                weight: stage.totalMinor,
+              }))}
+            />
           )}
         </section>
 
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid gap-10 lg:grid-cols-2 lg:gap-8">
           <section aria-labelledby="home-tasks" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="home-tasks" className={sectionTitle}>
                 {h.tasksTitle}
               </h2>
               <Link href={`${root}/calendar`} className={sectionLink}>
                 {h.openCalendar}
-                <ArrowRight aria-hidden className="size-4" />
               </Link>
             </div>
-            <div className="overflow-clip rounded-lg border bg-bg">
+            <div className="overflow-clip rounded-2xl bg-bg shadow-card">
               {tasks.isPending ? (
                 <div aria-busy className="p-4">
                   <Skeleton className="h-16 w-full" />
@@ -161,19 +160,21 @@ export function HomeScreen({ ws }: { ws: string }) {
                       <li key={task.id} className="flex items-start gap-3 px-4 py-3">
                         <span
                           aria-hidden
-                          className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md [&_svg]:size-4", isLate ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent")}
+                          className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-pill border-[1.5px] [&_svg]:size-3", isLate ? "border-danger text-danger" : "border-border-input text-transparent")}
                         >
                           {isLate ? <TriangleAlert /> : <Check />}
                         </span>
                         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <p className="text-sm font-medium break-words text-fg">{task.text || task.typeName}</p>
                           <p className="text-xs text-muted">
-                            <Link href={href} className="rounded-sm font-semibold text-accent underline-offset-2 hover:underline">
+                            <Link href={href} className="rounded-sm underline-offset-2 hover:text-fg hover:underline">
                               {task.target.name}
                             </Link>
                           </p>
                         </div>
-                        <p className={cn("shrink-0 text-xs font-medium", isLate ? "text-danger" : "text-muted")}>{isLate ? h.late : formatClock(task.dueAt, now, locale, timeZone, dateFormat)}</p>
+                        <p className={cn("shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium tabular-nums", isLate ? "bg-danger-soft text-danger" : "text-muted")}>
+                          {isLate ? h.late : formatClock(task.dueAt, now, locale, timeZone, dateFormat)}
+                        </p>
                       </li>
                     );
                   })}
@@ -183,16 +184,15 @@ export function HomeScreen({ ws }: { ws: string }) {
           </section>
 
           <section aria-labelledby="home-waiting" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-end justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="home-waiting" className={sectionTitle}>
                 {h.waitingTitle}
               </h2>
               <Link href={`${root}/inbox`} className={sectionLink}>
                 {h.openInbox}
-                <ArrowRight aria-hidden className="size-4" />
               </Link>
             </div>
-            <div className="overflow-clip rounded-lg border bg-bg">
+            <div className="overflow-clip rounded-2xl bg-bg shadow-card">
               {conversations.isPending ? (
                 <div aria-busy className="p-4">
                   <Skeleton className="h-16 w-full" />
@@ -206,12 +206,12 @@ export function HomeScreen({ ws }: { ws: string }) {
                       <Link href={`${root}/inbox?c=${conversation.id}`} className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-surface">
                         <Avatar name={conversation.contactName} locale={locale} decorative />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                          <span className="truncate text-sm font-semibold text-accent">{conversation.contactName}</span>
+                          <span className="truncate text-sm font-semibold text-fg">{conversation.contactName}</span>
                           <span className="truncate text-sm text-muted">{conversation.lastMessagePreview ?? ""}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className="text-xs text-muted">{conversation.lastMessageAt ? formatClock(conversation.lastMessageAt, now, locale, timeZone, dateFormat) : ""}</span>
-                          <span className="rounded-pill bg-danger px-2 text-xs text-on-danger">
+                          <span className="text-xs text-muted tabular-nums">{conversation.lastMessageAt ? formatClock(conversation.lastMessageAt, now, locale, timeZone, dateFormat) : ""}</span>
+                          <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-danger px-1.5 text-2xs text-on-danger tabular-nums">
                             {conversation.unreadCount}
                             <span className="sr-only"> {h.unreadSuffix}</span>
                           </span>
@@ -229,20 +229,14 @@ export function HomeScreen({ ws }: { ws: string }) {
           <h2 id="home-actions" className={sectionTitle}>
             {h.actionsTitle}
           </h2>
-          <ul className="grid gap-3 md:grid-cols-3">
+          <ul className="flex flex-wrap gap-2">
             {actions.map((action) => {
               const Icon = action.icon;
               return (
                 <li key={action.href}>
-                  <Link href={action.href} className="group flex h-full items-start gap-3 rounded-lg border bg-bg p-4 transition-[border-color,box-shadow] hover:border-accent hover:shadow-card">
-                    <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent [&_svg]:size-5">
-                      <Icon />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-semibold text-accent">{action.label}</span>
-                      <span className="text-sm text-muted">{action.body}</span>
-                    </span>
-                    <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted transition-transform duration-(--motion-base) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent" />
+                  <Link href={action.href} title={action.body} className={buttonClass({ variant: "secondary" })}>
+                    <Icon aria-hidden />
+                    {action.label}
                   </Link>
                 </li>
               );

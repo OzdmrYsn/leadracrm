@@ -890,7 +890,7 @@ create table lead_intakes (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces (id) on delete cascade,
   name text not null check (length(name) between 1 and 120),
-  kind text not null default 'generic' check (kind in ('generic', 'google_sheets')),
+  kind text not null default 'generic' check (kind in ('generic', 'google_sheets', 'form')),
   -- Kaynağın katalogdaki adı (google_sheets, zapier, make ...). Veri biçimini kind belirler; bu yalnız
   -- ekranda hangi kaynağın kurulduğunu ve hangi kurulum yönergesinin gösterileceğini söyler.
   provider text not null default 'generic' check (provider ~ '^[a-z0-9_]{1,40}$'),
@@ -899,6 +899,11 @@ create table lead_intakes (
   mapping jsonb not null default '{}',         -- {gelen anahtar ya da sütun başlığı: hedef alan}
   tag_id uuid,
   token_hash text not null unique,
+  -- Web formu (kind = 'form'): barındırılan sayfanın açık kimliği (/f/<public_id>) ve formun tanımı
+  -- (başlık, alanlar, düğme ve teşekkür metni). Açık kimlik gizli değildir; form herkese açıktır.
+  public_id text unique check (public_id ~ '^[A-Za-z0-9_-]{16,64}$'),
+  form jsonb not null default '{}',
+  check ((kind = 'form') = (public_id is not null)),
   is_active boolean not null default true,
   last_received_at timestamptz,
   last_error text,                             -- son reddedilen gönderimin nedeni; ekranda gösterilir

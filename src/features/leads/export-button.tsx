@@ -24,12 +24,12 @@ export function useExport(onResult: (result: { text: string; warning: boolean })
   return { run, pending };
 }
 
-/** Liste ekranlarındaki "Dışa aktar" düğmesi. */
+/** Liste ekranlarındaki "Dışa aktar" düğmesi: başlıktaki ikincil eylem, hayalet görünümde. */
 export function ExportButton({ path, onResult }: { path: string; onResult: (result: { text: string; warning: boolean }) => void }) {
   const { t } = useI18n();
   const exporter = useExport(onResult);
   return (
-    <Button size="sm" icon={<Download aria-hidden />} loading={exporter.pending} onClick={() => void exporter.run(path)}>
+    <Button variant="ghost" size="sm" icon={<Download aria-hidden />} loading={exporter.pending} onClick={() => void exporter.run(path)}>
       {t.transfer.exportShort}
     </Button>
   );

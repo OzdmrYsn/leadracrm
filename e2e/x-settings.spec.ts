@@ -93,7 +93,7 @@ test.describe("Ayarlar: çalışma alanı ve profil", () => {
     await page.goto(profilePage);
     const name = page.getByLabel(t.profile.name);
     await expect(name).toHaveValue("Ada Yıldız");
-    await expect(page.getByText("ada@ornek.test")).toBeVisible();
+    await expect(page.locator("#main").getByText("ada@ornek.test")).toBeVisible();
     await expect(page.getByText(t.team.adminRights)).toBeVisible();
     await name.fill("Ada Yıldız Demir");
     await page.getByRole("button", { name: t.common.save }).click();

@@ -12,42 +12,22 @@ import { errorText } from "@/lib/errors";
 import { useSetLossReason } from "@/lib/hooks";
 import type { Id, LossReason } from "@/lib/types";
 
-function Body({ ws, leadId, reasons, onClose }: { ws: string; leadId: Id; reasons: LossReason[]; onClose: () => void }) {
-  const { t } = useI18n();
-  const id = useId();
-  const save = useSetLossReason(ws);
-  const [reasonId, setReasonId] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  return (
-    <div className="flex flex-col gap-4">
-      {problem ? (
-        <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
-          {problem}
-        </Notice>
-      ) : null}
-      <Field id={`${id}-reason`} label={t.lead.lossReason}>
-        <Select id={`${id}-reason`} value={reasonId} onValueChange={setReasonId} placeholder={t.lead.noLossReason} options={reasons.map((reason) => ({ value: reason.id, label: reason.name }))} />
-      </Field>
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          {t.board.lossSkip}
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!reasonId}
-          loading={save.isPending}
-          onClick={() => save.mutate({ leadId, lossReasonId: reasonId }, { onSuccess: onClose, onError: (error) => setProblem(errorText(error, t)) })}
-        >
-          {t.common.save}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 /** Panoda bir lead kaybedildi olarak kapatılınca nedenini sorar. Atlanabilir; neden sonradan lead kartından da seçilir. */
 export function LossReasonDialog({ ws, lead, reasons, onClose }: { ws: string; lead: { id: Id; name: string } | null; reasons: LossReason[]; onClose: () => void }) {
   const { t } = useI18n();
+  const id = useId();
+  const save = useSetLossReason(ws);
+  // Seçim ve hata, hangi lead için yapıldıklarıyla birlikte tutulur; pencere kapanınca ya da başka bir lead için açılınca boş başlar.
+  const [choice, setChoice] = useState<{ leadId: Id; reasonId: string } | null>(null);
+  const [problem, setProblem] = useState<{ leadId: Id; text: string } | null>(null);
+  const reasonId = lead && choice?.leadId === lead.id ? choice.reasonId : "";
+  const problemText = lead && problem?.leadId === lead.id ? problem.text : null;
+  const close = () => {
+    setChoice(null);
+    setProblem(null);
+    onClose();
+  };
+
   return (
     <Dialog
       title={t.board.lossTitle}
@@ -55,10 +35,49 @@ export function LossReasonDialog({ ws, lead, reasons, onClose }: { ws: string; l
       closeLabel={t.common.close}
       open={lead !== null}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
+      footer={
+        lead ? (
+          <>
+            <Button variant="ghost" onClick={close}>
+              {t.board.lossSkip}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!reasonId}
+              loading={save.isPending}
+              onClick={() =>
+                save.mutate(
+                  { leadId: lead.id, lossReasonId: reasonId },
+                  { onSuccess: close, onError: (error) => setProblem({ leadId: lead.id, text: errorText(error, t) }) },
+                )
+              }
+            >
+              {t.common.save}
+            </Button>
+          </>
+        ) : null
+      }
     >
-      {lead ? <Body key={lead.id} ws={ws} leadId={lead.id} reasons={reasons} onClose={onClose} /> : null}
+      {lead ? (
+        <div className="flex flex-col gap-4">
+          {problemText ? (
+            <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
+              {problemText}
+            </Notice>
+          ) : null}
+          <Field id={`${id}-reason`} label={t.lead.lossReason}>
+            <Select
+              id={`${id}-reason`}
+              value={reasonId}
+              onValueChange={(next) => setChoice({ leadId: lead.id, reasonId: next })}
+              placeholder={t.lead.noLossReason}
+              options={reasons.map((reason) => ({ value: reason.id, label: reason.name }))}
+            />
+          </Field>
+        </div>
+      ) : null}
     </Dialog>
   );
 }

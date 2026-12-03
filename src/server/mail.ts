@@ -54,6 +54,19 @@ export const verifyMail = (to: string, name: string, link: string): Mail => ({
   text: fill(m.verify.text, { name, app, link }),
 });
 
+export const emailChangeMail = (to: string, name: string, link: string): Mail => ({
+  to,
+  subject: fill(m.emailChange.subject, { app }),
+  text: fill(m.emailChange.text, { name, app, link }),
+});
+
+/** E-posta değişince eski adrese giden bilgi: değişikliği sahibi yapmadıysa fark etsin. */
+export const emailChangedMail = (to: string, name: string, email: string): Mail => ({
+  to,
+  subject: fill(m.emailChanged.subject, { app }),
+  text: fill(m.emailChanged.text, { name, app, email }),
+});
+
 export const resetMail = (to: string, name: string, link: string): Mail => ({
   to,
   subject: fill(m.reset.subject, { app }),

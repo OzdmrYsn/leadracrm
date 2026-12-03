@@ -1,5 +1,6 @@
 // Birden çok rotanın paylaştığı girdi şemaları.
 import { z } from "zod";
+import type { WebFormFieldKey } from "@/lib/types";
 
 const id = z.string().min(1).max(64);
 
@@ -81,19 +82,58 @@ export const savedFilterSchema = z.object({
   criteria: z.record(z.string(), z.unknown()).refine((value) => JSON.stringify(value).length <= 4000, "criteria is too large"),
 });
 
-export const intakeSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  kind: z.enum(["generic", "google_sheets"]),
-  provider: z.enum(["generic", "google_sheets", "google_forms", "zapier", "make", "n8n"]).optional(),
-  stageId: id,
-  tagId: id.nullable().optional(),
+export const templateSchema = z.object({ name: z.string().trim().min(1).max(120), body: z.string().trim().min(1).max(4000) });
+export const templatePatchSchema = templateSchema.partial();
+
+export const webFormSchema = z.object({
+  title: z.string().trim().max(120).default(""),
+  intro: z.string().trim().max(1000).default(""),
+  fields: z
+    .array(
+      z.object({
+        key: z
+          .string()
+          .regex(/^(contact|phone|email|company|message|custom:[0-9a-f-]{36})$/)
+          .transform((value) => value as WebFormFieldKey),
+        label: z.string().trim().min(1).max(80),
+        required: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(20)
+    .refine((fields) => new Set(fields.map((field) => field.key)).size === fields.length, "fields must be unique")
+    // Kişiye ulaşılamayan bir talep işe yaramaz: ad, telefon ya da e-postadan biri formda olmalı.
+    .refine((fields) => fields.some((field) => ["contact", "phone", "email"].includes(field.key)), "form needs a name, phone or email field"),
+  submitLabel: z.string().trim().max(40).default(""),
+  successMessage: z.string().trim().max(400).default(""),
 });
+
+export const intakeSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    kind: z.enum(["generic", "google_sheets", "form"]),
+    provider: z.enum(["generic", "google_sheets", "google_forms", "zapier", "make", "n8n", "web_form"]).optional(),
+    stageId: id,
+    tagId: id.nullable().optional(),
+    form: webFormSchema.optional(),
+  })
+  .refine((input) => (input.kind === "form") === (input.form !== undefined), { message: "form is required for kind form only", path: ["form"] });
 
 export const intakePatchSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   stageId: id.optional(),
   tagId: id.nullable().optional(),
   isActive: z.boolean().optional(),
+  form: webFormSchema.optional(),
+});
+
+/** Barındırılan formdan gelen gönderim. website tuzak alandır: insan görmez, dolu gelirse gönderim sessizce atılır. */
+export const formSubmitSchema = z.object({
+  values: z.record(z.string().max(60), z.union([z.string().max(2000), z.boolean()])),
+  submissionId: z.uuid(),
+  website: z.string().max(200).optional(),
+  /** Sayfanın açıldığı an (ms). Birkaç saniyeden kısa sürede gönderilen form bot sayılır. */
+  startedAt: z.number().int().nonnegative(),
 });
 
 /* ---------- hesap ---------- */
@@ -105,6 +145,14 @@ export const signupSchema = z.object({
   email: emailField,
   password: z.string().min(8).max(200),
   workspaceName: z.string().trim().min(1).max(120),
+  /** Tanıtım sayfasında yazılan aşamalar: açık aşamalar sırasıyla ve kazanılan aşamanın adı. Aynı ad iki kez olamaz. */
+  stages: z
+    .object({
+      open: z.array(z.string().trim().min(1).max(40)).min(1).max(8),
+      won: z.string().trim().min(1).max(40),
+    })
+    .refine((value) => new Set(value.open.map((name) => name.toLocaleLowerCase("tr-TR"))).size === value.open.length, { message: "stage names must be unique" })
+    .optional(),
 });
 
 export const loginSchema = z.object({ email: emailField, password: z.string().min(1).max(200) });

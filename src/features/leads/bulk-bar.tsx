@@ -20,10 +20,10 @@ const UNASSIGNED = "none";
 function TagChoices({ legend, tags, chosen, blocked, onToggle }: { legend: string; tags: Tag[]; chosen: Id[]; blocked: Id[]; onToggle: (id: Id, on: boolean) => void }) {
   const id = useId();
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="flex flex-col gap-0.5">
       <legend className="mb-2 text-sm font-medium text-fg">{legend}</legend>
       {tags.map((tag) => (
-        <div key={tag.id} className="flex min-h-6 items-center gap-2">
+        <div key={tag.id} className="flex min-h-8 items-center gap-2">
           <Checkbox
             id={`${id}-${tag.id}`}
             checked={chosen.includes(tag.id)}
@@ -119,21 +119,29 @@ export function BulkBar({
 
   return (
     <>
-      <div role="toolbar" aria-label={t.bulk.label} className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-accent-soft px-3 py-2">
-        <p className="mr-2 text-sm font-medium text-fg">{fill(t.bulk.selected, { count })}</p>
-        <Button size="sm" icon={<UserRound aria-hidden />} onClick={(event) => open("responsible", event.currentTarget)}>
+      {/* Seçim kipinin çubuğu: süzgeç şeridinin yerine geçer gibi durur; seçim sayısı küçük bir vurgu, eylemler hayalet düğme. */}
+      <div role="toolbar" aria-label={t.bulk.label} className="flex shrink-0 flex-wrap items-center gap-1 border-b bg-surface px-4 py-1.5 md:px-5">
+        <p className="mr-2 inline-flex h-6 items-center rounded-sm bg-accent-soft px-2 text-sm font-medium text-accent tabular-nums">{fill(t.bulk.selected, { count })}</p>
+        <Button size="sm" variant="ghost" icon={<UserRound aria-hidden />} onClick={(event) => open("responsible", event.currentTarget)}>
           {t.bulk.responsible}
         </Button>
-        <Button size="sm" icon={<ArrowRightLeft aria-hidden />} onClick={(event) => open("stage", event.currentTarget)}>
+        <Button size="sm" variant="ghost" icon={<ArrowRightLeft aria-hidden />} onClick={(event) => open("stage", event.currentTarget)}>
           {t.bulk.stage}
         </Button>
-        <Button size="sm" icon={<Tags aria-hidden />} onClick={(event) => open("tags", event.currentTarget)}>
+        <Button size="sm" variant="ghost" icon={<Tags aria-hidden />} onClick={(event) => open("tags", event.currentTarget)}>
           {t.bulk.tags}
         </Button>
-        <Button size="sm" icon={<Trash2 aria-hidden />} onClick={(event) => open("delete", event.currentTarget)} className="text-danger">
+        <span aria-hidden className="mx-1 h-5 w-px bg-border-strong" />
+        {/* Hayalet düğmenin kırmızı eşi: Button'ın renkleri ezilemediği için burada ayrıca yazılır. */}
+        <button
+          type="button"
+          onClick={(event) => open("delete", event.currentTarget)}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-danger transition-colors hover:bg-danger-soft active:bg-danger-soft"
+        >
+          <Trash2 aria-hidden className="size-4 shrink-0" />
           {t.bulk.delete}
-        </Button>
-        <Button size="sm" variant="ghost" icon={<X aria-hidden />} onClick={onClear}>
+        </button>
+        <Button size="sm" variant="ghost" icon={<X aria-hidden />} onClick={onClear} className="ml-auto">
           {t.bulk.clear}
         </Button>
       </div>

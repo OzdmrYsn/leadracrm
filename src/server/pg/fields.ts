@@ -65,7 +65,7 @@ export function createField(ws: string, input: { entityType: EntityType; name: s
  * Adı ve seçenekleri günceller; tür değişmez. Seçenekler etiketle eşleştirilir: aynı etiket kimliğini korur,
  * yeni etiket yeni kimlik alır, listeden çıkan seçenek kayıtlardaki değerlerden de silinir.
  */
-export function updateField(ws: string, fieldId: Id, input: { name?: string; options?: string[] }): Promise<CustomField> {
+export function updateField(ws: string, fieldId: Id, input: { name?: string; options?: string[]; requiredStageIds?: Id[] }): Promise<CustomField> {
   return inWorkspace(ws, async (ctx) => {
     const { sql } = ctx;
     requireAdmin(ctx);
@@ -92,6 +92,21 @@ export function updateField(ws: string, fieldId: Id, input: { name?: string; opt
       }
     }
     if (input.name !== undefined) await sql`update custom_fields set name = ${input.name.trim()} where id = ${field.id}`;
+    if (input.requiredStageIds !== undefined) {
+      // Zorunluluk yalnız lead alanlarında ve bu çalışma alanının gelen talep dışı aşamalarında kurulabilir.
+      if (field.entityType !== "lead") throw new DataError(422, "validation", "only lead fields can be required per stage");
+      const ids = [...new Set(input.requiredStageIds)];
+      if (!ids.every(isUuid)) throw notFound("stage");
+      const stages = ids.length
+        ? await sql<Array<{ id: Id; kind: string }>>`select id, kind from stages where workspace_id = ${ctx.ws.id} and id in ${sql(ids)}`
+        : [];
+      if (stages.length !== ids.length) throw notFound("stage");
+      if (stages.some((stage) => stage.kind === "incoming")) throw new DataError(422, "invalid_stage", "incoming stage cannot require fields");
+      await sql`delete from custom_field_stage_rules where field_id = ${field.id} and rule = 'required'`;
+      for (const id of ids) {
+        await sql`insert into custom_field_stage_rules (workspace_id, field_id, stage_id, rule) values (${ctx.ws.id}, ${field.id}, ${id}, 'required')`;
+      }
+    }
     return findField(ctx, field.id);
   });
 }

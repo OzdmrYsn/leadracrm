@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Check, FlaskConical, MailPlus, RotateCw, TriangleAlert, X } from "lucide-react";
+import { SettingsSection, settingsCard, settingsCardFooter, settingsEmpty, settingsList } from "@/components/app/settings-frame";
 import { Button } from "@/components/ui/button";
 import { Notice, Skeleton } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -62,13 +63,7 @@ export function InviteSection({ ws }: { ws: string }) {
   const pending = invitations.data?.items ?? [];
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4 border-t pt-6">
-      <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-base font-semibold text-fg">
-          {i.title}
-        </h2>
-        <p className="text-sm text-muted">{i.body}</p>
-      </div>
+    <SettingsSection id={headingId} title={i.title} description={i.body}>
       {invitations.data?.sandbox ? (
         <Notice tone="warning" icon={<FlaskConical aria-hidden />}>
           {i.sandbox}
@@ -86,58 +81,62 @@ export function InviteSection({ ws }: { ws: string }) {
           </Notice>
         </div>
       ) : null}
-      <form onSubmit={submit} noValidate className="grid items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto]">
-        <Field id={`${id}-email`} label={i.email} error={fieldError} required>
-          <Input
-            id={`${id}-email`}
-            type="email"
-            inputMode="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            maxLength={254}
-            autoComplete="off"
-            aria-invalid={fieldError ? true : undefined}
-            aria-describedby={fieldError ? `${id}-email-note` : undefined}
-          />
-        </Field>
-        <Field id={`${id}-name`} label={i.name}>
-          <Input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={120} autoComplete="off" />
-        </Field>
-        <Field id={`${id}-role`} label={i.role}>
-          <Select
-            id={`${id}-role`}
-            value={role}
-            onValueChange={setRole}
-            options={[
-              { value: "member", label: t.team.roleMember },
-              { value: "admin", label: t.team.roleAdmin },
-            ]}
-          />
-        </Field>
-        <Button type="submit" variant="primary" icon={<MailPlus aria-hidden />} loading={create.isPending} className="md:mt-7">
-          {i.submit}
-        </Button>
+      <form onSubmit={submit} noValidate className={settingsCard}>
+        <div className="grid items-start gap-4 p-4 sm:grid-cols-2 sm:p-5 md:grid-cols-[minmax(0,3fr)_minmax(0,3fr)_minmax(0,2fr)]">
+          <Field id={`${id}-email`} label={i.email} error={fieldError} required>
+            <Input
+              id={`${id}-email`}
+              type="email"
+              inputMode="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              maxLength={254}
+              autoComplete="off"
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby={fieldError ? `${id}-email-note` : undefined}
+            />
+          </Field>
+          <Field id={`${id}-name`} label={i.name}>
+            <Input id={`${id}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={120} autoComplete="off" />
+          </Field>
+          <Field id={`${id}-role`} label={i.role}>
+            <Select
+              id={`${id}-role`}
+              value={role}
+              onValueChange={setRole}
+              options={[
+                { value: "member", label: t.team.roleMember },
+                { value: "admin", label: t.team.roleAdmin },
+              ]}
+            />
+          </Field>
+        </div>
+        <div className={settingsCardFooter}>
+          <Button type="submit" variant="primary" icon={<MailPlus aria-hidden />} loading={create.isPending}>
+            {i.submit}
+          </Button>
+        </div>
       </form>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 pt-2">
         <h3 className="text-sm font-semibold text-fg">{i.pendingTitle}</h3>
         {invitations.isPending ? (
-          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-14 w-full rounded-xl" />
         ) : pending.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border-input px-4 py-4 text-sm text-muted">{i.pendingNone}</p>
+          <p className={settingsEmpty}>{i.pendingNone}</p>
         ) : (
-          <ul className="flex flex-col divide-y rounded-lg border">
+          <ul className={settingsList}>
             {pending.map((invitation) => (
-              <li key={invitation.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <li key={invitation.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-2 pl-4">
                 <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
                     <span className="break-all">{invitation.email}</span>
                     {invitation.isAdmin ? <Badge tone="info">{t.team.roleAdmin}</Badge> : null}
                     {invitation.expired ? <Badge tone="warning">{i.expired}</Badge> : null}
                   </p>
-                  <p className="text-xs text-muted">
-                    {invitation.name ? `${invitation.name} · ` : ""}
-                    {fill(i.sentAgo, { time: formatAgo(invitation.lastSentAt, now, t.time) })}
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted">
+                    {invitation.name ? <span className="text-fg">{invitation.name}</span> : null}
+                    <span>{fill(i.sentAgo, { time: formatAgo(invitation.lastSentAt, now, t.time) })}</span>
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
@@ -173,6 +172,6 @@ export function InviteSection({ ws }: { ws: string }) {
           </ul>
         )}
       </div>
-    </section>
+    </SettingsSection>
   );
 }

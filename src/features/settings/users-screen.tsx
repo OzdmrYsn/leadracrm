@@ -3,8 +3,10 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { SettingsSection, settingsCard, settingsPage } from "@/components/app/settings-frame";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
 import { NameInput } from "@/components/ui/name-input";
@@ -22,6 +24,12 @@ import { InviteSection } from "./invite-section";
 import { RightsEditor } from "./rights-editor";
 
 const NO_GROUP = "none";
+
+/**
+ * Listedeki ad alanları düz yazı gibi durur: çerçeve yalnız üstüne gelince ve odakta görünür. (NameInput'un kendi
+ * çerçevesi ezilir; seçici özgüllüğü yüksek olduğundan sınıf sırasına bağlı değildir.)
+ */
+const ghostNames = "[&_input]:border-transparent [&_input]:bg-transparent [&_input]:shadow-none [&_input:disabled]:border-transparent [&_input:disabled]:bg-transparent";
 
 /* ---------- üye penceresi ---------- */
 
@@ -72,26 +80,28 @@ function MemberForm({
       ) : null}
       {isSelf ? <Notice tone="info">{t.team.selfNote}</Notice> : null}
 
-      <div className="flex items-start gap-3">
-        <Checkbox id={`${id}-admin`} checked={isAdmin} disabled={isSelf} onCheckedChange={(checked) => setIsAdmin(checked === true)} aria-describedby={`${id}-admin-note`} />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <label htmlFor={`${id}-admin`} className="text-sm font-medium text-fg">
-            {t.team.adminLabel}
-          </label>
-          <p id={`${id}-admin-note`} className="text-xs text-muted">
-            {t.team.adminHint}
-          </p>
+      <div className="flex flex-col divide-y rounded-xl border">
+        <div className="flex items-start gap-3 px-4 py-3">
+          <Checkbox id={`${id}-admin`} checked={isAdmin} disabled={isSelf} onCheckedChange={(checked) => setIsAdmin(checked === true)} aria-describedby={`${id}-admin-note`} className="mt-px" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <label htmlFor={`${id}-admin`} className="text-sm font-medium text-fg">
+              {t.team.adminLabel}
+            </label>
+            <p id={`${id}-admin-note`} className="text-xs text-muted">
+              {t.team.adminHint}
+            </p>
+          </div>
         </div>
-      </div>
-      <div className="flex items-start gap-3">
-        <Checkbox id={`${id}-active`} checked={isActive} disabled={isSelf} onCheckedChange={(checked) => setIsActive(checked === true)} aria-describedby={`${id}-active-note`} />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <label htmlFor={`${id}-active`} className="text-sm font-medium text-fg">
-            {t.team.activeLabel}
-          </label>
-          <p id={`${id}-active-note`} className="text-xs text-muted">
-            {t.team.activeHint}
-          </p>
+        <div className="flex items-start gap-3 px-4 py-3">
+          <Checkbox id={`${id}-active`} checked={isActive} disabled={isSelf} onCheckedChange={(checked) => setIsActive(checked === true)} aria-describedby={`${id}-active-note`} className="mt-px" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <label htmlFor={`${id}-active`} className="text-sm font-medium text-fg">
+              {t.team.activeLabel}
+            </label>
+            <p id={`${id}-active-note`} className="text-xs text-muted">
+              {t.team.activeHint}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -104,7 +114,7 @@ function MemberForm({
         />
       </Field>
 
-      <section aria-labelledby={`${id}-rights`} className="flex flex-col gap-2">
+      <section aria-labelledby={`${id}-rights`} className="flex flex-col gap-3 border-t pt-4">
         <h3 id={`${id}-rights`} className="text-sm font-semibold text-fg">
           {t.team.rightsTitle}
         </h3>
@@ -141,13 +151,7 @@ function GroupsSection({ ws, groups, members, canEdit }: { ws: string; groups: G
   }
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 id={headingId} className="text-base font-semibold text-fg">
-          {t.groups.title}
-        </h2>
-        <p className="text-sm text-muted">{t.groups.body}</p>
-      </div>
+    <SettingsSection id={headingId} title={t.groups.title} description={t.groups.body}>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
@@ -157,87 +161,89 @@ function GroupsSection({ ws, groups, members, canEdit }: { ws: string; groups: G
         </Notice>
       ) : null}
 
-      {groups.length === 0 ? (
-        <p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted">{t.groups.none}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {groups.map((group) => {
-            const count = members.filter((member) => member.groupId === group.id).length;
-            return (
-              <li key={group.id} className="flex flex-col gap-2 rounded-md border px-3 py-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  {canEdit ? (
-                    <NameInput
-                      key={group.name}
-                      value={group.name}
-                      label={fill(t.groups.nameOf, { name: group.name })}
-                      onSave={(next) =>
-                        updateGroup.mutateAsync({ id: group.id, name: next }).then(
-                          () => setProblem(null),
-                          (error: unknown) => {
-                            fail(error);
-                            throw error;
-                          },
-                        )
-                      }
-                      className="h-8 min-w-40 flex-1"
-                    />
-                  ) : (
-                    <span className="min-w-0 flex-1 text-sm font-medium break-words text-fg">{group.name}</span>
-                  )}
-                  <span className="shrink-0 text-xs text-muted">{fill(t.groups.members, { count })}</span>
-                  {canEdit ? (
-                    <Button variant="ghost" size="sm" iconOnly aria-label={fill(t.groups.remove, { name: group.name })} onClick={() => setPendingDelete(group.id)} className="text-danger">
-                      <Trash2 aria-hidden />
-                    </Button>
-                  ) : null}
-                </div>
-                {pendingDelete === group.id ? (
-                  <div className="flex flex-col gap-2 rounded-md bg-warning-soft p-3">
-                    <p className="text-sm text-fg">{fill(t.groups.removeBody, { name: group.name })}</p>
-                    <div className="flex justify-end gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setPendingDelete(null)}>
-                        {t.common.cancel}
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        loading={deleteGroup.isPending}
-                        onClick={() =>
-                          deleteGroup.mutate(group.id, {
-                            onError: fail,
-                            onSuccess: () => {
-                              setProblem(null);
-                              setPendingDelete(null);
-                              setAnnouncement(fill(t.groups.removed, { name: group.name }));
+      <div className={settingsCard}>
+        {groups.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted">{t.groups.none}</p>
+        ) : (
+          <ul className={cn("flex flex-col divide-y", ghostNames)}>
+            {groups.map((group) => {
+              const count = members.filter((member) => member.groupId === group.id).length;
+              return (
+                <li key={group.id} className="flex flex-col">
+                  <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-1">
+                    {canEdit ? (
+                      <NameInput
+                        key={group.name}
+                        value={group.name}
+                        label={fill(t.groups.nameOf, { name: group.name })}
+                        onSave={(next) =>
+                          updateGroup.mutateAsync({ id: group.id, name: next }).then(
+                            () => setProblem(null),
+                            (error: unknown) => {
+                              fail(error);
+                              throw error;
                             },
-                          })
+                          )
                         }
-                      >
-                        {t.groups.removeConfirm}
+                        className="h-8 min-w-40 flex-1 font-medium"
+                      />
+                    ) : (
+                      <span className="min-w-0 flex-1 px-3 text-sm font-medium break-words text-fg">{group.name}</span>
+                    )}
+                    <span className="shrink-0 text-sm text-muted tabular-nums">{fill(t.groups.members, { count })}</span>
+                    {canEdit ? (
+                      <Button variant="ghost" tone="danger" size="sm" iconOnly aria-label={fill(t.groups.remove, { name: group.name })} onClick={() => setPendingDelete(group.id)}>
+                        <Trash2 aria-hidden />
                       </Button>
-                    </div>
+                    ) : null}
                   </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  {pendingDelete === group.id ? (
+                    <div className="mx-3 mb-3 flex flex-col gap-3 rounded-lg bg-warning-soft p-3">
+                      <p className="text-sm text-fg">{fill(t.groups.removeBody, { name: group.name })}</p>
+                      <div className="flex justify-end gap-2">
+                        <Button variant="ghost" size="sm" onClick={() => setPendingDelete(null)}>
+                          {t.common.cancel}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          loading={deleteGroup.isPending}
+                          onClick={() =>
+                            deleteGroup.mutate(group.id, {
+                              onError: fail,
+                              onSuccess: () => {
+                                setProblem(null);
+                                setPendingDelete(null);
+                                setAnnouncement(fill(t.groups.removed, { name: group.name }));
+                              },
+                            })
+                          }
+                        >
+                          {t.groups.removeConfirm}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-      {canEdit ? (
-        <form onSubmit={add} className="flex flex-wrap items-end gap-2">
-          <div className="min-w-48 flex-1">
-            <Field id={`${headingId}-new`} label={t.groups.newName}>
-              <Input id={`${headingId}-new`} value={name} onChange={(event) => setName(event.target.value)} placeholder={t.groups.newPlaceholder} maxLength={80} />
-            </Field>
-          </div>
-          <Button type="submit" icon={<Plus aria-hidden />} loading={createGroup.isPending} disabled={name.trim() === ""}>
-            {t.groups.add}
-          </Button>
-        </form>
-      ) : null}
-    </section>
+        {canEdit ? (
+          <form onSubmit={add} className="flex flex-wrap items-end gap-2 border-t bg-surface px-4 py-3">
+            <div className="min-w-48 flex-1">
+              <Field id={`${headingId}-new`} label={t.groups.newName}>
+                <Input id={`${headingId}-new`} value={name} onChange={(event) => setName(event.target.value)} placeholder={t.groups.newPlaceholder} maxLength={80} />
+              </Field>
+            </div>
+            <Button type="submit" icon={<Plus aria-hidden />} loading={createGroup.isPending} disabled={name.trim() === ""}>
+              {t.groups.add}
+            </Button>
+          </form>
+        ) : null}
+      </div>
+    </SettingsSection>
   );
 }
 
@@ -259,9 +265,10 @@ export function UsersScreen({ ws }: { ws: string }) {
 
   if (session.isPending || members.isPending || groups.isPending) {
     return (
-      <div aria-busy className="flex flex-col gap-3 p-4">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-40 w-full" />
+      <div aria-busy className="flex flex-col gap-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-48 w-full rounded-xl" />
       </div>
     );
   }
@@ -293,29 +300,34 @@ export function UsersScreen({ ws }: { ws: string }) {
   const groupName = (id: string | null) => groups.data.find((group) => group.id === id)?.name ?? null;
 
   return (
-    <div className="flex flex-col gap-8 p-4">
-      <section aria-labelledby={headingId} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-base font-semibold text-fg">
-            {t.team.title}
-          </h2>
-          <p className="text-sm text-muted">{t.team.body}</p>
-          <p className="text-sm text-fg">
-            {fill(t.billing.seatLine, { used: session.data.subscription.seatsUsed, seats: session.data.subscription.seats })}{" "}
-            {canEdit ? (
-              <Link href={`/w/${ws}/settings/billing`} className="rounded-sm font-semibold text-accent underline-offset-2 hover:underline">
-                {t.billing.seatLink}
-              </Link>
-            ) : null}
-          </p>
-        </div>
+    <div className={settingsPage}>
+      <SettingsSection
+        id={headingId}
+        title={t.team.title}
+        description={
+          <>
+            <p>{t.team.body}</p>
+            <p>
+              <span className="text-fg">{fill(t.billing.seatLine, { used: session.data.subscription.seatsUsed, seats: session.data.subscription.seats })}</span>{" "}
+              {canEdit ? (
+                <Link
+                  href={`/w/${ws}/settings/billing`}
+                  className="rounded-sm font-medium text-fg underline decoration-border-strong underline-offset-4 transition-colors hover:decoration-fg"
+                >
+                  {t.billing.seatLink}
+                </Link>
+              ) : null}
+            </p>
+          </>
+        }
+      >
         <p role="status" aria-live="polite" className="sr-only">
           {announcement}
         </p>
         {!canEdit ? <Notice tone="info">{t.team.adminOnly}</Notice> : null}
 
         {/* relative: tablodaki yalnız ekran okuyucuya görünen (mutlak konumlu) metinler bu kabın içinde kalsın; yoksa sayfayı yana taşırırlar. */}
-        <div className="relative overflow-x-auto rounded-md border">
+        <div className="relative overflow-x-auto rounded-xl border">
           <table className="w-full min-w-2xl border-collapse text-left text-sm">
             <thead className="bg-surface text-xs text-muted">
               <tr className="border-b">
@@ -333,20 +345,20 @@ export function UsersScreen({ ws }: { ws: string }) {
             </thead>
             <tbody>
               {members.data.map((member) => (
-                <tr key={member.id} className="border-b last:border-b-0">
-                  <th scope="row" className="max-w-56 px-3 py-2 font-medium">
-                    <span className="flex items-center gap-2 text-fg">
+                <tr key={member.id} className="border-b transition-colors last:border-b-0 hover:bg-surface">
+                  <th scope="row" className="h-12 max-w-56 px-3 font-medium">
+                    <span className="flex items-center gap-2.5 text-fg">
                       <Avatar name={member.name} size="sm" locale={locale} decorative />
                       <span className="truncate">{member.name}</span>
                       {member.id === me.id ? <span className="shrink-0 text-xs font-normal text-muted">({t.team.you})</span> : null}
                     </span>
                   </th>
-                  <td className="max-w-56 truncate px-3 py-2 text-fg">{member.email}</td>
-                  <td className="px-3 py-2">{member.isAdmin ? <Badge tone="info">{t.team.roleAdmin}</Badge> : <Badge>{t.team.roleMember}</Badge>}</td>
-                  <td className="max-w-40 truncate px-3 py-2 text-fg">{groupName(member.groupId) ?? <span className="text-muted">{t.team.noGroup}</span>}</td>
-                  <td className="px-3 py-2">{member.isActive ? <Badge tone="success">{t.team.active}</Badge> : <Badge>{t.team.inactive}</Badge>}</td>
+                  <td className="max-w-56 truncate px-3 text-muted">{member.email}</td>
+                  <td className="px-3">{member.isAdmin ? <Badge tone="info">{t.team.roleAdmin}</Badge> : <Badge>{t.team.roleMember}</Badge>}</td>
+                  <td className="max-w-40 truncate px-3 text-fg">{groupName(member.groupId) ?? <span className="text-muted">{t.team.noGroup}</span>}</td>
+                  <td className="px-3">{member.isActive ? <Badge tone="success">{t.team.active}</Badge> : <Badge>{t.team.inactive}</Badge>}</td>
                   {canEdit ? (
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-2 text-right">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -367,7 +379,7 @@ export function UsersScreen({ ws }: { ws: string }) {
             </tbody>
           </table>
         </div>
-      </section>
+      </SettingsSection>
 
       {canEdit ? <InviteSection ws={ws} /> : null}
 

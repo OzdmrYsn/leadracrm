@@ -100,48 +100,52 @@ export function Shell({ ws, children }: { ws: string; children: ReactNode }) {
       >
         {t.common.skipToContent}
       </a>
-      <aside className="flex w-(--layout-sidebar-collapsed) shrink-0 flex-col border-r bg-bg md:w-(--layout-sidebar)">
-        <div className="flex h-(--layout-header) shrink-0 items-center justify-center gap-2 px-3 md:justify-start md:px-5">
-          <LogoMark className="text-accent" />
-          <span className="hidden font-display text-lg font-bold text-fg md:inline">{t.app.name}</span>
+      {/* Sol menü beyaz ve sakin bir çubuktur; seçili bölüm nane zeminde yeşil yazılır (tanıtım sayfasındaki ekranlarla aynı). */}
+      <aside className="flex w-(--layout-sidebar-collapsed) shrink-0 flex-col border-r border-rail-line bg-rail-bg text-rail-text md:w-(--layout-sidebar)">
+        <div className="flex h-(--layout-header) shrink-0 items-center justify-center gap-2.5 px-3 md:justify-start md:px-4">
+          <LogoMark className="size-8 text-accent" />
+          <span className="hidden min-w-0 flex-col md:flex">
+            <span className="font-display text-base leading-tight font-semibold text-rail-text">{t.app.name}</span>
+            {session.data ? <span className="truncate text-xs leading-tight text-rail-muted">{session.data.workspace.name}</span> : null}
+          </span>
         </div>
-        <div className="px-2 pb-1 md:px-3">
+        <div className="px-2 pt-1 pb-2 md:px-3">
           <button
             ref={searchButton}
             type="button"
             onClick={() => setSearching(true)}
             title={t.search.open}
             aria-keyshortcuts="Control+K Meta+K"
-            className="flex h-10 w-full items-center justify-center gap-3 rounded-md border bg-surface px-2 text-sm text-muted transition-colors hover:border-border-input hover:text-fg md:justify-start md:px-3"
+            className="flex h-9 w-full items-center justify-center gap-2 rounded-pill border border-rail-line bg-rail-bg px-2 text-sm text-rail-muted transition-colors hover:border-border-strong hover:text-rail-text md:justify-start md:px-3"
           >
             <Search aria-hidden className="size-4 shrink-0" />
             <span className="sr-only md:not-sr-only md:flex-1 md:text-left">{t.search.open}</span>
-            <kbd aria-hidden className="hidden rounded-sm border bg-bg px-1.5 font-sans text-xs md:inline">
+            <kbd aria-hidden className="hidden h-5 items-center rounded-pill bg-surface px-2 font-sans text-2xs text-rail-muted md:inline-flex">
               Ctrl K
             </kbd>
           </button>
         </div>
-        <nav aria-label={t.nav.label} className="flex-1 overflow-y-auto px-2 py-2 md:px-3">
+        <nav aria-label={t.nav.label} className="flex-1 overflow-y-auto px-2 pb-2 md:px-3">
           <ul className="flex flex-col gap-0.5">
             {groups.map((group, index) =>
               group.map((item, position) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const Icon = item.icon;
                 return (
-                  <li key={item.key} className={cn(index > 0 && position === 0 && "mt-2 border-t pt-2")}>
+                  <li key={item.key} className={cn(index > 0 && position === 0 && "mt-4")}>
                     <Link
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       title={item.label}
                       className={cn(
-                        "relative flex h-11 items-center justify-center gap-3 rounded-md px-2 text-base transition-colors md:justify-start md:px-3",
-                        active ? "bg-accent-soft font-semibold text-accent" : "text-fg hover:bg-surface",
+                        "relative flex h-10 items-center justify-center gap-3 rounded-xl px-2 text-sm font-medium transition-colors md:h-9 md:justify-start md:px-3",
+                        active ? "bg-rail-active font-semibold text-rail-on-active" : "text-rail-text hover:bg-rail-hover",
                       )}
                     >
-                      <Icon aria-hidden className={cn("size-5 shrink-0", active ? "text-accent" : "text-muted")} />
+                      <Icon aria-hidden strokeWidth={active ? 2.1 : 1.8} className={cn("size-[18px] shrink-0", active ? "text-rail-on-active" : "text-rail-muted")} />
                       <span className="sr-only md:not-sr-only md:flex-1 md:truncate">{item.label}</span>
                       {item.badge ? (
-                        <span className="absolute top-1 right-1 md:static">
+                        <span className="absolute -top-0.5 -right-0.5 md:static">
                           <CountBadge count={item.badge} label={fill(t.nav.unread, { count: item.badge })} />
                         </span>
                       ) : null}
@@ -152,19 +156,19 @@ export function Shell({ ws, children }: { ws: string; children: ReactNode }) {
             )}
           </ul>
         </nav>
-        <div className="border-t p-2 md:p-3">
+        <div className="p-2 md:p-3">
           {session.data ? (
             <Menu
               align="start"
               trigger={
-                <button type="button" className="flex h-12 w-full items-center justify-center gap-3 rounded-md px-1 text-left transition-colors hover:bg-surface md:justify-start md:px-2">
+                <button type="button" className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl px-1 text-left transition-colors hover:bg-rail-hover md:justify-start md:px-2">
                   <Avatar name={session.data.user.name} locale={session.data.workspace.locale} decorative />
                   <span className="sr-only">{fill(t.auth.accountMenu, { name: session.data.user.name })}</span>
                   <span aria-hidden className="hidden min-w-0 flex-1 flex-col md:flex">
-                    <span className="truncate text-sm font-medium text-fg">{session.data.user.name}</span>
-                    <span className="truncate text-xs text-muted">{session.data.workspace.name}</span>
+                    <span className="truncate text-sm font-medium text-rail-text">{session.data.user.name}</span>
+                    <span className="truncate text-xs text-rail-muted">{session.data.user.email}</span>
                   </span>
-                  <ChevronsUpDown aria-hidden className="hidden size-4 shrink-0 text-muted md:block" />
+                  <ChevronsUpDown aria-hidden className="hidden size-4 shrink-0 text-rail-muted md:block" />
                 </button>
               }
               items={[
@@ -174,11 +178,15 @@ export function Shell({ ws, children }: { ws: string; children: ReactNode }) {
               ]}
             />
           ) : (
-            <span aria-hidden className="mx-auto block size-8 rounded-pill bg-surface-strong md:mx-2" />
+            <span aria-hidden className="mx-auto block size-8 rounded-pill bg-rail-hover md:mx-2" />
           )}
         </div>
       </aside>
-      <div id="main" tabIndex={-1} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface outline-none">
+      <div
+        id="main"
+        tabIndex={-1}
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-bg outline-none"
+      >
         {session.data && !session.data.emailVerified ? <VerifyBanner /> : null}
         {session.data ? <SubscriptionBanner ws={ws} subscription={session.data.subscription} isAdmin={session.data.user.isAdmin} /> : null}
         {children}
@@ -248,13 +256,13 @@ export function ScreenHeader({
   after?: ReactNode;
   children?: ReactNode;
 }) {
-  // Bölüm ekranlarında başlık büyük harfli ve aralıklıdır; kayıt ekranlarında (geri düğmesi olanlar) kaydın adı olduğu gibi yazılır.
+  // Bölüm ekranlarında başlık sade ve yarı kalın; kayıt ekranlarında (geri düğmesi olanlar) kaydın adı biraz daha büyük yazılır.
   const record = Boolean(before);
   return (
     <header className="flex min-h-(--layout-header) shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-bg px-4 py-2 md:px-5">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2.5">
         {before}
-        <h1 className={cn("truncate text-fg", record ? "text-lg" : "text-base font-bold tracking-wide uppercase")}>{title}</h1>
+        <h1 className={cn("truncate text-fg", record ? "text-xl font-semibold" : "text-lg font-semibold")}>{title}</h1>
         {after}
       </div>
       {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}

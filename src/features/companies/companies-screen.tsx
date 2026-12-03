@@ -7,10 +7,11 @@ import { Building2, Check, Plus, SearchX, TriangleAlert } from "lucide-react";
 import { ScreenHeader } from "@/components/app/shell";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, SearchInput } from "@/components/ui/field";
 import { Dialog } from "@/components/ui/overlay";
-import { SortTh, useSort, type SortState } from "@/components/ui/sort-th";
+import { bodyCell, nameLink, rowClass, SortTh, tableClass, theadClass, useSort, type SortState } from "@/components/ui/sort-th";
 import { fill, useI18n } from "@/i18n";
 import { errorText } from "@/lib/errors";
 import { useCompanies, useCreateCompany, useDebounced, useSession } from "@/lib/hooks";
@@ -101,7 +102,14 @@ export function CompaniesScreen({ ws }: { ws: string }) {
 
   return (
     <>
-      <ScreenHeader title={t.companies.title}>
+      <ScreenHeader
+        title={t.companies.title}
+        after={
+          <p role="status" className="shrink-0 rounded-sm bg-surface-strong px-1.5 py-0.5 text-xs font-medium text-muted tabular-nums empty:hidden">
+            {companies.data ? fill(t.companies.count, { count: rows.length }) : ""}
+          </p>
+        }
+      >
         {canExport(session.data, "companies") ? (
           <ExportButton path={`/api/w/${ws}/companies/export${settled ? `?q=${encodeURIComponent(settled)}` : ""}`} onResult={setExportResult} />
         ) : null}
@@ -112,68 +120,74 @@ export function CompaniesScreen({ ws }: { ws: string }) {
         ) : null}
       </ScreenHeader>
 
+      <div role="search" aria-label={t.companies.searchLabel} className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-bg px-4 py-2 md:px-5">
+        <label htmlFor="companies-search" className="sr-only">
+          {t.companies.searchLabel}
+        </label>
+        <SearchInput
+          id="companies-search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t.companies.searchPlaceholder}
+          className="w-full sm:w-72"
+        />
+      </div>
+
       {exportResult ? (
-        <div className="shrink-0 px-3 pt-2">
+        <div className="shrink-0 px-4 py-3 md:px-5">
           <Notice tone={exportResult.warning ? "warning" : "success"} icon={exportResult.warning ? <TriangleAlert aria-hidden /> : <Check aria-hidden />}>
             {exportResult.text}
           </Notice>
         </div>
       ) : null}
-      <div role="search" aria-label={t.companies.searchLabel} className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-bg px-3 py-2">
-        <label htmlFor="companies-search" className="sr-only">
-          {t.companies.searchLabel}
-        </label>
-        <Input
-          id="companies-search"
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t.companies.searchPlaceholder}
-          className="h-8 w-full sm:w-80"
-        />
-        <p role="status" className="text-sm text-muted">
-          {companies.data ? fill(t.companies.count, { count: rows.length }) : ""}
-        </p>
-      </div>
 
-      <div className="min-h-0 flex-1 overflow-auto p-3 md:p-4">
-        <div className="w-fit min-w-full overflow-clip rounded-lg border bg-bg shadow-card">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-canvas">
         {companies.isPending ? (
-          <div aria-busy className="flex flex-col gap-2 p-3">
+          <div aria-busy className="flex flex-col">
+            <div className="h-9 border-b bg-surface" />
             {[0, 1, 2, 3].map((index) => (
-              <Skeleton key={index} className="h-10 w-full" />
+              <div key={index} className="flex h-11 items-center gap-3 border-b px-4 md:px-5">
+                <Skeleton className="size-6" />
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="ml-auto h-4 w-10" />
+                <Skeleton className="h-4 w-10" />
+              </div>
             ))}
           </div>
         ) : companies.isError ? (
-          <EmptyState
-            icon={<TriangleAlert />}
-            title={t.common.loadFailed}
-            action={
-              <Button variant="secondary" onClick={() => void companies.refetch()}>
-                {t.common.retry}
-              </Button>
-            }
-          />
-        ) : rows.length === 0 ? (
-          settled ? (
-            <EmptyState icon={<SearchX />} title={t.companies.noResultsTitle} body={fill(t.companies.noResultsBody, { query: settled })} />
-          ) : (
+          <div className="flex flex-1 items-center justify-center p-6">
             <EmptyState
-              icon={<Building2 />}
-              title={t.companies.emptyTitle}
-              body={t.companies.emptyBody}
+              icon={<TriangleAlert />}
+              title={t.common.loadFailed}
               action={
-                mayAdd ? (
-                  <Button variant="primary" size="sm" icon={<Plus aria-hidden />} onClick={() => setAdding(true)}>
-                    {t.companies.add}
-                  </Button>
-                ) : undefined
+                <Button variant="secondary" onClick={() => void companies.refetch()}>
+                  {t.common.retry}
+                </Button>
               }
             />
-          )
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center p-6">
+            {settled ? (
+              <EmptyState icon={<SearchX />} title={t.companies.noResultsTitle} body={fill(t.companies.noResultsBody, { query: settled })} />
+            ) : (
+              <EmptyState
+                icon={<Building2 />}
+                title={t.companies.emptyTitle}
+                body={t.companies.emptyBody}
+                action={
+                  mayAdd ? (
+                    <Button variant="primary" size="sm" icon={<Plus aria-hidden />} onClick={() => setAdding(true)}>
+                      {t.companies.add}
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+          </div>
         ) : (
-          <table className="w-full min-w-xl border-collapse text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-surface text-xs text-muted">
+          <table className={cn(tableClass, "min-w-xl bg-bg")}>
+            <thead className={theadClass}>
               <tr>
                 <SortTh label={t.companies.colName} direction={directionOf("name")} onSort={() => toggle("name")} title={sortTitle(t.companies.colName)} />
                 <SortTh
@@ -182,6 +196,7 @@ export function CompaniesScreen({ ws }: { ws: string }) {
                   onSort={() => toggle("contacts")}
                   title={sortTitle(t.companies.colContacts)}
                   align="right"
+                  className="w-28"
                 />
                 <SortTh
                   label={t.companies.colLeads}
@@ -189,23 +204,30 @@ export function CompaniesScreen({ ws }: { ws: string }) {
                   onSort={() => toggle("leads")}
                   title={sortTitle(t.companies.colLeads)}
                   align="right"
+                  className="w-28"
                 />
-                <SortTh label={t.companies.colResponsible} />
+                <SortTh label={t.companies.colResponsible} className="w-56" />
               </tr>
             </thead>
             <tbody>
               {rows.map((company) => (
-                <tr key={company.id} className="border-b transition-colors hover:bg-surface">
-                  <th scope="row" className="max-w-sm px-3 py-2 font-medium">
-                    <Link href={`/w/${ws}/companies/${company.id}`} className="block truncate rounded-sm font-semibold text-accent underline-offset-2 hover:underline">
-                      {company.name}
-                    </Link>
+                <tr key={company.id} className={rowClass()}>
+                  <th scope="row" className={cn(bodyCell, "max-w-sm font-normal")}>
+                    <span className="flex min-w-0 items-center gap-3">
+                      {/* Şirketin küçük simge kutusu süstür (metin içermez). */}
+                      <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-strong text-muted">
+                        <Building2 className="size-3.5" />
+                      </span>
+                      <Link href={`/w/${ws}/companies/${company.id}`} className={cn(nameLink, "min-w-0")}>
+                        {company.name}
+                      </Link>
+                    </span>
                   </th>
-                  <td className="px-3 py-2 text-right text-fg tabular-nums">{company.contactCount}</td>
-                  <td className="px-3 py-2 text-right text-fg tabular-nums">{company.leadCount}</td>
-                  <td className="px-3 py-2">
+                  <td className={cn(bodyCell, "text-right tabular-nums", company.contactCount > 0 ? "font-medium text-fg" : "text-muted")}>{company.contactCount}</td>
+                  <td className={cn(bodyCell, "text-right tabular-nums", company.leadCount > 0 ? "font-medium text-fg" : "text-muted")}>{company.leadCount}</td>
+                  <td className={cn(bodyCell, "max-w-56")}>
                     {company.responsible ? (
-                      <span className="flex items-center gap-2 text-fg">
+                      <span className="flex min-w-0 items-center gap-2 text-fg">
                         <Avatar name={company.responsible.name} size="sm" locale={locale} decorative />
                         <span className="truncate">{company.responsible.name}</span>
                       </span>
@@ -218,7 +240,6 @@ export function CompaniesScreen({ ws }: { ws: string }) {
             </tbody>
           </table>
         )}
-        </div>
       </div>
 
       <Dialog title={t.companies.newTitle} closeLabel={t.common.close} open={adding} onOpenChange={setAdding} returnFocusTo={addRef}>

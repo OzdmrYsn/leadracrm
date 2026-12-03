@@ -47,7 +47,7 @@ export function SavedFilters({
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <Button size="sm" icon={<Bookmark aria-hidden />}>
+        <Button size="sm" variant="ghost" icon={<Bookmark aria-hidden />}>
           {t.saved.button}
         </Button>
       }

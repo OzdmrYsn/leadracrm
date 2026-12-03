@@ -55,3 +55,13 @@ next-env.d.ts
 /replica/design/*
 !/replica/design/tokens.json
 !/replica/schema-test/
+
+# tasarım aracının çalışma malzemesi (inceleme görüntüleri, taslaklar, yerel ayar); tasarım belgeleri depoya girer
+/.impeccable/review/
+/.impeccable/mocks/
+/.impeccable/questions/
+/.impeccable/*.local.json
+/.impeccable/hook.cache.json
+
+# yerel dosya deposu (sohbet ekleri)
+/.data/

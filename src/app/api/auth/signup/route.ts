@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     if (!authAvailable()) throw new DataError(503, "auth_unavailable", "sign-up is not configured");
     if (!allowRequest(`signup:${clientAddress(request)}`, 10, 60_000)) throw new DataError(429, "rate_limited", "too many requests");
     const input = await readBody(request, signupSchema);
-    const account = await createAccount({ name: input.name, email: input.email, password: input.password, workspaceName: input.workspaceName });
+    const account = await createAccount({ name: input.name, email: input.email, password: input.password, workspaceName: input.workspaceName, stages: input.stages });
     await startSession(account.userId, request);
     // İleti gönderilemese de hesap açılmıştır; kullanıcı doğrulama iletisini sonra yeniden isteyebilir.
     const link = `${appOrigin(request)}/verify?token=${account.verifyToken}`;

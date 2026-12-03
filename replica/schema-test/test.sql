@@ -33,7 +33,7 @@ select test.ok((select count(*) from profiles) = 3, 'signup creates a profile ro
 -- ---------- workspace seed ----------
 set role authenticated;
 set request.jwt.claim.sub = :'ua';
-select app.create_workspace('Acme', 'acme') as ws1 \gset
+select app.create_workspace('Acme', 'acme', array['İlk temas', 'Görüşme', 'Teklif']) as ws1 \gset
 select test.ok((select count(*) from pipelines) = 1, 'seed: one main pipeline');
 select test.ok((select count(*) from stages) = 6, 'seed: incoming + 3 open + won + lost');
 select test.ok((select count(*) from task_types) = 2, 'seed: two task types');
@@ -49,7 +49,8 @@ select id as tt from task_types order by sort limit 1 \gset
 set request.jwt.claim.sub = :'uc';
 select app.create_workspace('Other', 'other-co') as ws2 \gset
 select id as p2 from pipelines \gset
-select id as st2_open from stages where kind = 'open' order by sort limit 1 \gset
+select test.ok((select string_agg(kind, ',' order by sort) from stages) = 'incoming,won,lost', 'seed without stage names: only the system stages');
+select id as st2_open from stages where kind = 'incoming' \gset
 select test.ok((select count(*) from pipelines) = 1, 'tenant wall: second tenant sees only its own pipeline');
 
 reset role;

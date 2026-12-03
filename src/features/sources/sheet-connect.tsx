@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CircleCheck, FileSpreadsheet, FlaskConical, TriangleAlert } from "lucide-react";
+import { ChevronRight, CircleCheck, FileSpreadsheet, FlaskConical, TriangleAlert } from "lucide-react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Notice, Skeleton } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { useCreateSheetLink, useDevGoogleFiles, useInspectSheet } from "@/lib/hooks";
 import type { GoogleStatus, Id, Pipeline, SheetInspection, Tag } from "@/lib/types";
+import { FormFooter } from "./connect-dialog";
 
 const NO_TAG = "none";
 
@@ -149,11 +150,11 @@ export function SheetConnect({
         <Notice tone="success" icon={<CircleCheck aria-hidden />}>
           {result.imported > 0 ? fill(s.doneImported, { name: result.name, count: result.imported }) : fill(s.done, { name: result.name })} {s.doneBody}
         </Notice>
-        <div className="flex justify-end">
+        <FormFooter>
           <Button variant="primary" onClick={onDone}>
             {t.intakes.done}
           </Button>
-        </div>
+        </FormFooter>
       </div>
     );
   }
@@ -161,7 +162,7 @@ export function SheetConnect({
   return (
     <div className="flex flex-col gap-4">
       {google.mode === "dev" ? (
-        <p className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-sm text-fg">
+        <p className="flex items-start gap-2.5 rounded-md bg-warning-soft px-3 py-2.5 text-sm text-fg">
           <FlaskConical aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           {s.devAccount}
         </p>
@@ -203,16 +204,19 @@ export function SheetConnect({
           ) : !inspection ? (
             google.mode === "dev" ? (
               <div className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium text-fg">{s.pickFrom}</h3>
+                <h3 className="text-sm font-semibold text-fg">{s.pickFrom}</h3>
                 {devFiles.isPending || inspect.isPending ? (
                   <Skeleton className="h-20 w-full" />
                 ) : (
-                  <ul className="flex flex-col divide-y rounded-md border">
+                  <ul className="flex flex-col divide-y overflow-clip rounded-lg border">
                     {(devFiles.data ?? []).map((file) => (
                       <li key={file.id}>
-                        <button type="button" onClick={() => choose(file.id)} className="flex w-full items-center gap-3 px-3 py-3 text-left text-sm font-medium text-fg transition-colors hover:bg-surface">
-                          <FileSpreadsheet aria-hidden className="size-4 shrink-0 text-success" />
-                          {file.name}
+                        <button type="button" onClick={() => choose(file.id)} className="group flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm font-medium text-fg transition-colors hover:bg-surface">
+                          <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success-soft text-success">
+                            <FileSpreadsheet className="size-4" />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted transition-[translate,color] group-hover:translate-x-0.5 group-hover:text-fg" />
                         </button>
                       </li>
                     ))}
@@ -226,9 +230,11 @@ export function SheetConnect({
             )
           ) : (
             <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface px-3 py-2">
-                <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg">
-                  <FileSpreadsheet aria-hidden className="size-4 shrink-0 text-success" />
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-surface py-2 pr-2 pl-2.5">
+                <p className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-fg">
+                  <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md bg-success-soft text-success">
+                    <FileSpreadsheet className="size-4" />
+                  </span>
                   <span className="truncate">{inspection.name}</span>
                 </p>
                 <Button variant="ghost" size="sm" onClick={() => onDraft({ accountId: account.id, inspection: null })}>
@@ -241,11 +247,11 @@ export function SheetConnect({
                 </Field>
               ) : null}
               {tab && tab.header.length > 0 ? (
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1.5">
                   <h3 className="text-sm font-medium text-fg">{s.columns}</h3>
                   <ul className="flex flex-wrap gap-1">
                     {tab.header.map((column, index) => (
-                      <li key={`${column}-${index}`} className="rounded-sm bg-surface-strong px-2 py-0.5 text-xs text-fg">
+                      <li key={`${column}-${index}`} className="inline-flex h-6 items-center rounded-sm bg-surface-strong px-2 text-xs text-fg">
                         {column}
                       </li>
                     ))}
@@ -291,14 +297,14 @@ export function SheetConnect({
                   </p>
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <FormFooter>
                 <Button variant="ghost" onClick={onCancel}>
                   {t.common.cancel}
                 </Button>
                 <Button type="submit" variant="primary" loading={create.isPending} disabled={!tab || tab.header.length === 0 || name.trim() === ""}>
                   {s.submit}
                 </Button>
-              </div>
+              </FormFooter>
             </form>
           )}
         </>

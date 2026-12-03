@@ -5,7 +5,7 @@ import { RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MessageBubble, type MessageStatus as BubbleStatus } from "@/components/ui/crm";
 import { fill, useI18n } from "@/i18n";
-import { formatClock } from "@/lib/format";
+import { formatBytes, formatClock } from "@/lib/format";
 import { useRetryMessage } from "@/lib/hooks";
 import type { DateFormat, FeedItem, LeadEvent } from "@/lib/types";
 
@@ -79,6 +79,17 @@ export function Feed({
                 statusLabel={status ? t.chat.status[status] : undefined}
                 author={message.senderName ?? undefined}
                 failure={status === "failed" ? ((t.chat.failReasons as Record<string, string>)[message.errorCode ?? ""] ?? undefined) : undefined}
+                attachment={
+                  message.file
+                    ? {
+                        url: `/api/w/${ws}/files/${message.file.id}`,
+                        name: message.file.name,
+                        size: formatBytes(message.file.size),
+                        picture: message.file.kind === "picture",
+                        label: message.file.kind === "picture" ? fill(t.chat.fileOpen, { name: message.file.name }) : t.chat.fileDownload,
+                      }
+                    : undefined
+                }
                 action={
                   status === "failed" && !message.id.startsWith("pending-") ? (
                     <Button

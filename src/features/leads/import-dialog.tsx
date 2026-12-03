@@ -153,7 +153,12 @@ function ImportBody({ ws, session, onClose, onBusy }: { ws: string; session: Ses
             <p role="status" aria-live="polite" className="text-sm text-fg">
               {fill(t.transfer.progress, { done: progress.done, total: totalRows })}
             </p>
-            <progress value={progress.done} max={totalRows} aria-label={t.transfer.running} className="h-2 w-full accent-(--color-accent)" />
+            <progress
+              value={progress.done}
+              max={totalRows}
+              aria-label={t.transfer.running}
+              className="h-2 w-full appearance-none overflow-hidden rounded-pill bg-surface-strong accent-(--color-accent) [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-surface-strong [&::-webkit-progress-value]:rounded-pill [&::-webkit-progress-value]:bg-accent"
+            />
           </>
         ) : failure ? (
           <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
@@ -185,13 +190,16 @@ function ImportBody({ ws, session, onClose, onBusy }: { ws: string; session: Ses
           </Notice>
         ) : null}
         <section aria-labelledby={`${id}-map`} className="flex flex-col gap-2">
-          <h3 id={`${id}-map`} className="text-sm font-semibold text-fg">
-            {t.transfer.mapTitle}
-          </h3>
-          <p className="text-xs text-muted">{t.transfer.mapBody}</p>
-          <ul className="flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h3 id={`${id}-map`} className="text-sm font-semibold text-fg">
+              {t.transfer.mapTitle}
+            </h3>
+            <p className="text-sm text-muted">{t.transfer.mapBody}</p>
+          </div>
+          {/* Eşleme tablosu: solda dosyadaki sütun ve ilk satırdaki örnek değer, sağda hedef alan. */}
+          <ul className="flex flex-col divide-y rounded-lg border">
             {sheet.headers.map((header, index) => (
-              <li key={index} className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center sm:gap-3">
+              <li key={index} className="grid gap-1.5 px-3 py-2 sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-center sm:gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-fg">{header}</p>
                   <p className="truncate text-xs text-muted">{sheet.rows[0]?.[index] || t.common.none}</p>
@@ -204,6 +212,7 @@ function ImportBody({ ws, session, onClose, onBusy }: { ws: string; session: Ses
                     setTargets((current) => current.map((target, at) => (at === index ? next : target)));
                   }}
                   options={targetOptions}
+                  className="h-8"
                 />
               </li>
             ))}
@@ -258,10 +267,12 @@ function ImportBody({ ws, session, onClose, onBusy }: { ws: string; session: Ses
           onChange={(event) => void onFile(event)}
           aria-describedby={`${id}-file-note`}
           aria-invalid={problem ? true : undefined}
-          className="block w-full rounded-md border border-border-input bg-bg text-sm text-fg file:mr-3 file:h-10 file:cursor-pointer file:border-0 file:bg-surface-strong file:px-3 file:text-sm file:font-medium file:text-fg"
+          className="block w-full cursor-pointer rounded-md border border-border-input bg-bg text-sm text-muted shadow-xs transition-colors file:mr-3 file:h-9 file:cursor-pointer file:border-0 file:border-r file:border-border file:bg-surface file:px-3 file:text-sm file:font-medium file:text-fg hover:border-muted hover:file:bg-surface-strong focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/20 focus-visible:outline-none"
         />
       </Field>
-      {sheet ? <p className="text-sm text-fg">{fill(t.transfer.summary, { name: sheet.name, rows: sheet.rows.length, columns: sheet.headers.length })}</p> : null}
+      {sheet ? (
+        <p className="rounded-md bg-surface px-3 py-2 text-sm text-fg">{fill(t.transfer.summary, { name: sheet.name, rows: sheet.rows.length, columns: sheet.headers.length })}</p>
+      ) : null}
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onClose}>
           {t.common.cancel}

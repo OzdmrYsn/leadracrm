@@ -1,13 +1,14 @@
 // Mesajlaşma kanalları: bağlama, bağlantıyı kesme, gelen bildirimi işleme ve mesaj gönderme.
 // Kanal anahtarı çalışma alanı yöneticisinindir; veritabanında uygulama sırrıyla şifreli durur ve istemciye hiç dönmez.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import type { Channel, ChannelKind, Id } from "@/lib/types";
+import type { Channel, ChannelKind, ChannelSetup, Id } from "@/lib/types";
 import { isProduction } from "../auth";
-import { adapterFor, ChannelError } from "../channels";
+import { adapterFor, ChannelError, type InboundMedia } from "../channels";
 import { asService } from "../db";
 import { DataError, isUuid, notFound } from "../errors";
 import { seal, unseal } from "../secret-box";
-import { ingestMessage } from "./chat";
+import { getObject } from "../storage";
+import { attachInboundMedia, ingestMessage } from "./chat";
 import { inWorkspace, requireAdmin } from "./ctx";
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -27,15 +28,26 @@ function connectError(error: unknown): never {
   throw error;
 }
 
+export type ChannelRow = Omit<Channel, "widget"> & { externalAccountId: string; settings: { greeting?: string; enabled?: boolean } | null };
+
+/**
+ * Veritabanı satırını istemciye giden kanala çevirir. Hesabın kimliği yalnız site sohbetinde döner: orada zaten
+ * sitenin kaynak kodunda yazan açık bir kimliktir. Diğer kanallarda dışarı çıkmaz.
+ */
+export function toChannel({ externalAccountId, settings, ...channel }: ChannelRow): Channel {
+  if (channel.kind !== "livechat") return { ...channel };
+  return { ...channel, widget: { id: externalAccountId, greeting: settings?.greeting ?? "", enabled: settings?.enabled !== false } };
+}
+
 /** Bağlı kanallar (örnek verinin kanalları ve bağlantısı kesilmiş olanlar hariç). Anahtar dönmez. */
 export function listChannels(ws: string): Promise<Channel[]> {
   return inWorkspace(ws, async (ctx) => {
-    const rows = await ctx.sql<Channel[]>`
-      select id, kind, name, status, pipeline_id, last_error, last_event_at, connected_at
+    const rows = await ctx.sql<ChannelRow[]>`
+      select id, kind, name, status, pipeline_id, last_error, last_event_at, connected_at, external_account_id, settings
       from channels
       where workspace_id = ${ctx.ws.id} and not is_demo and status <> 'disconnected'
       order by connected_at nulls last, created_at`;
-    return rows.map((row) => ({ ...row }));
+    return rows.map(toChannel);
   });
 }
 
@@ -44,7 +56,15 @@ export function listChannels(ws: string): Promise<Channel[]> {
  * kurulur ve anahtar şifrelenip saklanır. Aynı hesap bu çalışma alanında daha önce bağlandıysa o kayıt yeniden açılır;
  * eski konuşmalar yerinde kalır.
  */
-export async function connectChannel(ws: string, input: { kind: ChannelKind; credentials: Record<string, string>; pipelineId?: Id }, origin: string): Promise<Channel> {
+/**
+ * Kanalı bağlar. Bildirim adresi hizmetin panelinde elle girilen kanallarda (WhatsApp) yanıt, adresi ve doğrulama
+ * değerini bir kez taşır (setup); bu değer yalnız özeti saklandığı için sonradan gösterilemez, yeniden bağlanınca yenilenir.
+ */
+export async function connectChannel(
+  ws: string,
+  input: { kind: ChannelKind; credentials: Record<string, string>; pipelineId?: Id },
+  origin: string,
+): Promise<Channel & { setup?: ChannelSetup }> {
   const adapter = adapterFor(input.kind);
   if (!adapter) throw new DataError(422, "channel_unsupported");
 
@@ -74,7 +94,8 @@ export async function connectChannel(ws: string, input: { kind: ChannelKind; cre
   // 4. Bildirim adresini kur (ağ). Adres kanalın kimliğini taşır; gizli değer yalnız özeti saklanarak tutulur.
   const id = existing?.id ?? randomUUID();
   const secret = randomBytes(32).toString("base64url");
-  await adapter.subscribe(account.credentials, { webhookUrl: `${origin}/api/hooks/${input.kind}/${id}`, secret, origin }).catch(connectError);
+  const webhookUrl = `${origin}/api/hooks/${input.kind}/${id}`;
+  await adapter.subscribe(account.credentials, { webhookUrl, secret, origin }).catch(connectError);
 
   // 5. Kaydı yaz.
   return asService(async (sql) => {
@@ -89,7 +110,21 @@ export async function connectChannel(ws: string, input: { kind: ChannelKind; cre
         webhook_token_hash = excluded.webhook_token_hash, pipeline_id = coalesce(excluded.pipeline_id, channels.pipeline_id),
         last_error = null, connected_at = now()
       returning id, kind, name, status, pipeline_id, last_error, last_event_at, connected_at`;
-    return { ...row };
+    return adapter.manualWebhook ? { ...row, setup: { webhookUrl, verifyToken: secret } } : { ...row };
+  });
+}
+
+/**
+ * Hizmetin bildirim adresini doğrulama isteği (WhatsApp: hub.verify_token). Değer, bağlanırken verilen doğrulama
+ * değeriyle tutuyorsa true. Yalnız adresi elle girilen kanallarda anlamlıdır.
+ */
+export function confirmChannelWebhook(kind: ChannelKind, channelId: string, token: string | null): Promise<boolean> {
+  if (!adapterFor(kind)?.manualWebhook || !isUuid(channelId) || !token) return Promise.resolve(false);
+  return asService(async (sql) => {
+    const [channel] = await sql<Array<{ webhookTokenHash: string | null }>>`
+      select webhook_token_hash from channels
+      where id = ${channelId} and kind = ${kind} and not is_demo and status in ('connected', 'error')`;
+    return Boolean(channel?.webhookTokenHash && sameDigest(digest(token), channel.webhookTokenHash));
   });
 }
 
@@ -113,20 +148,35 @@ export async function disconnectChannel(ws: string, channelId: Id, origin: strin
     update channels set status = 'disconnected', credentials_sealed = null, webhook_token_hash = null, last_error = null where id = ${channel.id}`);
 }
 
+/** Bildirimin kimliği: gizli başlık (Telegram) ya da ham gövdenin imzası (WhatsApp). */
+export type WebhookAuth = { secret: string | null } | { rawBody: string; headers: Headers };
+
 /**
- * Kanaldan gelen bildirimi işler. Gizli değer tutmuyorsa 401. Aynı olay ikinci kez gelirse yeniden işlenmez.
+ * Kanaldan gelen bildirimi işler. Gizli değer ya da imza tutmuyorsa 401. Aynı olay ikinci kez gelirse yeniden işlenmez.
  * Hepsi tek işlemdir: bir adım başarısız olursa hiçbir şey yazılmaz ve hizmet bildirimi yeniden gönderir.
  */
-export function receiveChannelWebhook(kind: ChannelKind, channelId: string, secret: string | null, body: unknown): Promise<{ accepted: number }> {
+export async function receiveChannelWebhook(kind: ChannelKind, channelId: string, auth: WebhookAuth, body: unknown, origin: string): Promise<{ accepted: number }> {
   const adapter = adapterFor(kind);
   if (!adapter || !isUuid(channelId)) throw notFound("channel");
-  return asService(async (sql) => {
-    const [channel] = await sql<Array<{ id: Id; workspaceId: Id; kind: ChannelKind; pipelineId: Id | null; webhookTokenHash: string | null; currency: string }>>`
-      select ch.id, ch.workspace_id, ch.kind, ch.pipeline_id, ch.webhook_token_hash, w.currency
+  // Ekli mesajlar: işlem bittikten sonra ekleri kanaldan indirilir (ağ çağrısı veritabanı işleminin dışında).
+  const pending: Array<{ workspaceId: Id; messageId: Id; media: InboundMedia }> = [];
+  let credentials: Record<string, string> | null = null;
+  const result = await asService(async (sql) => {
+    const [channel] = await sql<
+      Array<{ id: Id; workspaceId: Id; kind: ChannelKind; pipelineId: Id | null; webhookTokenHash: string | null; credentialsSealed: string | null; currency: string }>
+    >`
+      select ch.id, ch.workspace_id, ch.kind, ch.pipeline_id, ch.webhook_token_hash, ch.credentials_sealed, w.currency
       from channels ch join workspaces w on w.id = ch.workspace_id
       where ch.id = ${channelId} and ch.kind = ${kind} and not ch.is_demo and ch.status in ('connected', 'error')`;
     if (!channel?.webhookTokenHash) throw notFound("channel");
-    if (!secret || !sameDigest(digest(secret), channel.webhookTokenHash)) throw new DataError(401, "unauthorized");
+    credentials = channel.credentialsSealed ? (JSON.parse(unseal(channel.credentialsSealed)) as Record<string, string>) : null;
+    if (adapter.verify) {
+      if (!("rawBody" in auth) || !credentials) throw new DataError(401, "unauthorized");
+      if (!adapter.verify(credentials, auth.rawBody, auth.headers)) throw new DataError(401, "unauthorized");
+    } else {
+      const secret = "secret" in auth ? auth.secret : null;
+      if (!secret || !sameDigest(digest(secret), channel.webhookTokenHash)) throw new DataError(401, "unauthorized");
+    }
 
     let accepted = 0;
     for (const event of adapter.parse(body)) {
@@ -137,12 +187,14 @@ export function receiveChannelWebhook(kind: ChannelKind, channelId: string, secr
         returning id`;
       if (!fresh) continue;
       if (event.type === "message") {
-        await ingestMessage(sql, { id: channel.workspaceId, currency: channel.currency }, channel, {
+        const ingested = await ingestMessage(sql, { id: channel.workspaceId, currency: channel.currency }, channel, {
           externalChatId: event.chatId,
           contactName: event.contactName,
           text: event.text,
           externalMessageId: event.externalMessageId,
+          handle: event.handle,
         });
+        if (event.media && ingested.messageId) pending.push({ workspaceId: channel.workspaceId, messageId: ingested.messageId, media: event.media });
       } else {
         await sql`
           update messages set status = ${event.status}, error_code = ${event.errorCode ?? null},
@@ -158,6 +210,14 @@ export function receiveChannelWebhook(kind: ChannelKind, channelId: string, secr
     await sql`update channels set last_event_at = now(), status = 'connected', last_error = null where id = ${channel.id}`;
     return { accepted };
   });
+  const fetchMedia = adapter.fetchMedia;
+  if (fetchMedia && credentials) {
+    const keys = credentials;
+    for (const item of pending) {
+      await attachInboundMedia(item.workspaceId, item.messageId, item.media, () => fetchMedia(keys, item.media, origin));
+    }
+  }
+  return result;
 }
 
 /**
@@ -167,12 +227,28 @@ export function receiveChannelWebhook(kind: ChannelKind, channelId: string, secr
 export async function deliverMessage(messageId: Id, origin: string): Promise<void> {
   const job = await asService(async (sql) => {
     const [row] = await sql<
-      Array<{ id: Id; body: string | null; chatId: string; channelId: Id; kind: ChannelKind; channelStatus: string; credentialsSealed: string | null; isDemo: boolean }>
+      Array<{
+        id: Id;
+        body: string | null;
+        chatId: string;
+        channelId: Id;
+        kind: ChannelKind;
+        channelStatus: string;
+        credentialsSealed: string | null;
+        isDemo: boolean;
+        enabled: boolean;
+        type: string;
+        filePath: string | null;
+        fileName: string | null;
+        fileMime: string | null;
+      }>
     >`
-      select m.id, m.body, c.external_chat_id as chat_id, ch.id as channel_id, ch.kind, ch.status as channel_status, ch.credentials_sealed, ch.is_demo
+      select m.id, m.body, c.external_chat_id as chat_id, ch.id as channel_id, ch.kind, ch.status as channel_status, ch.credentials_sealed, ch.is_demo,
+        coalesce((ch.settings ->> 'enabled')::boolean, true) as enabled, m.type, f.path as file_path, f.name as file_name, f.mime as file_mime
       from messages m
       join conversations c on c.id = m.conversation_id
       join channels ch on ch.id = c.channel_id
+      left join files f on f.id = m.file_id
       where m.id = ${messageId} and m.direction = 'out' and m.status = 'queued'`;
     return row ?? null;
   });
@@ -189,11 +265,23 @@ export async function deliverMessage(messageId: Id, origin: string): Promise<voi
 
   // Örnek verinin kanalı: anahtarı yoktur. Geliştirmede mesaj gönderilmiş sayılır; üretimde böyle bir kanal olamaz.
   if (job.isDemo) return void (isProduction() ? await fail("channel_disconnected") : await sent(null));
+  // Site sohbeti: dış hizmet yoktur. Mesaj kaydedildiği an "gönderildi" sayılır; ziyaretçinin penceresi onu aralıklarla
+  // sorarak alır ("iletildi"), pencere açıkken alırsa "okundu" olur (src/server/pg/livechat.ts). Pencere kapatılmışsa
+  // ziyaretçi yanıtı göremez: mesaj gönderilmiş gibi görünmesin.
+  if (job.kind === "livechat") return void (job.channelStatus === "connected" && job.enabled ? await sent(null) : await fail("channel_disconnected"));
   const adapter = adapterFor(job.kind);
   if (!adapter || !job.credentialsSealed || job.channelStatus === "disconnected") return void (await fail("channel_disconnected"));
 
   try {
-    const result = await adapter.send(JSON.parse(unseal(job.credentialsSealed)) as Record<string, string>, job.chatId, job.body ?? "", origin);
+    const credentials = JSON.parse(unseal(job.credentialsSealed)) as Record<string, string>;
+    if (job.filePath) {
+      // Ekli mesaj: kanal dosya gönderemiyorsa nedeniyle başarısız olur.
+      if (!adapter.sendFile) return void (await fail("attachments_unsupported"));
+      const file = { name: job.fileName ?? "dosya", mime: job.fileMime ?? "application/octet-stream", bytes: await getObject(job.filePath), kind: job.type === "picture" ? ("picture" as const) : ("file" as const) };
+      const result = await adapter.sendFile(credentials, job.chatId, file, job.body, origin);
+      return void (await sent(result.externalMessageId));
+    }
+    const result = await adapter.send(credentials, job.chatId, job.body ?? "", origin);
     await sent(result.externalMessageId);
   } catch (error) {
     await fail(error instanceof ChannelError ? error.code : "unreachable");

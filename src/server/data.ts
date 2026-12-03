@@ -4,7 +4,8 @@
 // aşama değişiminde ön koşul, client_token ile tekil gönderim, aynı sohbetten gelen ikinci mesajın yeni lead açmaması.
 export { DataError } from "./errors";
 export { createAutomation, deleteAutomation, listAutomations, updateAutomation } from "./pg/automations";
-export { createIntake, deleteIntake, importLeads, listIntakes, noteIntakeError, receiveIntake, rotateIntake, updateIntake } from "./pg/intake";
+export { setupProgress } from "./pg/setup";
+export { createIntake, deleteIntake, importLeads, listIntakes, noteIntakeError, publicForm, receiveIntake, rotateIntake, submitForm, updateIntake } from "./pg/intake";
 export * from "./pg/billing";
 export * from "./pg/channels";
 export * from "./pg/chat";
@@ -13,8 +14,10 @@ export * from "./pg/fields";
 export { getInsights } from "./pg/insights";
 export * from "./pg/invitations";
 export * from "./pg/leads";
+export { enableLiveChat, updateLiveChat, widgetConfig, widgetMessages, widgetSend } from "./pg/livechat";
 export * from "./pg/pipelines";
 export * from "./pg/records";
 export * from "./pg/saved-filters";
 export * from "./pg/tasks";
 export * from "./pg/team";
+export { createTemplate, deleteTemplate, listTemplates, updateTemplate } from "./pg/templates";

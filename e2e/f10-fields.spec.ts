@@ -108,7 +108,7 @@ test.describe("F10 özel alan ekle", () => {
     // Sayfa yenilenince değerler yerinde.
     await page.reload();
     await expect(fieldsPanel(page).getByRole("switch", { name: "Numune istendi" })).toBeChecked();
-    await expect(fieldsPanel(page).getByLabel("Teslim tarihi")).toHaveValue("2027-01-15");
+    await expect(fieldsPanel(page).getByLabel("Teslim tarihi")).toHaveValue("15.01.2027");
   });
 
   test("F10-E5 geçersiz sayı ve bağlantı kaydedilmez, neden satır içinde söylenir", async ({ page, api }) => {

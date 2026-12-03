@@ -1,0 +1,629 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:45:59+00:00",
+  "title": "Design System: LeadraCRM",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "Midnight Navy",
+        "canonical": "#14183A",
+        "tonalRamp": [
+          "#1B1E31",
+          "#2D325D",
+          "#39428E",
+          "#4653BE",
+          "#7A82C7",
+          "#AAAED5",
+          "#D1D4E5",
+          "#EFF0F5"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Evening Navy",
+        "canonical": "#262C5E",
+        "tonalRamp": [
+          "#1D1F30",
+          "#30345A",
+          "#3F4788",
+          "#4E59B6",
+          "#7F86C2",
+          "#ACB0D2",
+          "#D3D5E4",
+          "#F0F0F5"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Mint Wash",
+        "canonical": "#E1F4EC",
+        "tonalRamp": [
+          "#1C3128",
+          "#2E5C48",
+          "#3B8B6A",
+          "#49BB8B",
+          "#7CC6A6",
+          "#ABD4C3",
+          "#D2E5DD",
+          "#F0F5F3"
+        ]
+      },
+      "accent-bright": {
+        "role": "secondary",
+        "displayName": "Deep Green",
+        "canonical": "#08774F",
+        "tonalRamp": [
+          "#133A2C",
+          "#197051",
+          "#18AF79",
+          "#16EEA0",
+          "#5BE6B4",
+          "#98E6CA",
+          "#CAEDE0",
+          "#EDF7F4"
+        ]
+      },
+      "highlight": {
+        "role": "secondary",
+        "displayName": "Mint Glow",
+        "canonical": "#A6EBCF",
+        "tonalRamp": [
+          "#183429",
+          "#25644B",
+          "#2D9A6E",
+          "#34D091",
+          "#6ED3AA",
+          "#A3DBC5",
+          "#CEE8DE",
+          "#EFF6F3"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Mint Canvas",
+        "canonical": "#F4FAF7",
+        "tonalRamp": [
+          "#1E2F26",
+          "#325845",
+          "#438463",
+          "#54B082",
+          "#83BFA1",
+          "#AFD0BF",
+          "#D4E3DB",
+          "#F0F4F2"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#A1A1A1",
+          "#BFBFBF",
+          "#DBDBDB",
+          "#F2F2F2"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Pale Mint",
+        "canonical": "#F3F8F6",
+        "tonalRamp": [
+          "#202C27",
+          "#385247",
+          "#4D7A68",
+          "#62A389",
+          "#8CB6A5",
+          "#B4CBC2",
+          "#D6E1DC",
+          "#F1F4F3"
+        ]
+      },
+      "surface-strong": {
+        "role": "neutral",
+        "displayName": "Grey Mint",
+        "canonical": "#E6EFEB",
+        "tonalRamp": [
+          "#212B27",
+          "#3A5046",
+          "#517666",
+          "#679D85",
+          "#8FB2A3",
+          "#B5C9C0",
+          "#D7E0DC",
+          "#F1F4F2"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#DCE6E1",
+        "tonalRamp": [
+          "#232A26",
+          "#3D4D45",
+          "#557263",
+          "#6D9782",
+          "#93AEA1",
+          "#B8C7BF",
+          "#D8DFDB",
+          "#F1F3F2"
+        ]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#C3D2CB",
+        "tonalRamp": [
+          "#232926",
+          "#3E4C45",
+          "#577064",
+          "#709483",
+          "#95ACA1",
+          "#B9C6C0",
+          "#D8DEDB",
+          "#F1F3F2"
+        ]
+      },
+      "border-input": {
+        "role": "neutral",
+        "displayName": "Input Edge",
+        "canonical": "#76847E",
+        "tonalRamp": [
+          "#252726",
+          "#424845",
+          "#5F6864",
+          "#7B8983",
+          "#9CA5A1",
+          "#BDC2C0",
+          "#DADCDB",
+          "#F2F3F2"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Muted Navy",
+        "canonical": "#4B5170",
+        "tonalRamp": [
+          "#22232B",
+          "#3B3E4F",
+          "#525875",
+          "#6A729A",
+          "#9196B0",
+          "#B6B9C8",
+          "#D7D9DF",
+          "#F1F1F3"
+        ]
+      },
+      "mkt-ice": {
+        "role": "tertiary",
+        "displayName": "Ice",
+        "canonical": "#EDF3FE",
+        "tonalRamp": [
+          "#12203A",
+          "#183871",
+          "#164DB1",
+          "#1462F1",
+          "#598CE8",
+          "#97B4E7",
+          "#C9D6ED",
+          "#EDF1F7"
+        ]
+      },
+      "mkt-ice-strong": {
+        "role": "tertiary",
+        "displayName": "Ice Strong",
+        "canonical": "#BCD7FB",
+        "tonalRamp": [
+          "#13233A",
+          "#193F71",
+          "#1759B0",
+          "#1572F0",
+          "#5A97E7",
+          "#98BAE7",
+          "#C9D9ED",
+          "#EDF2F7"
+        ]
+      },
+      "stage-strong-1": {
+        "role": "tertiary",
+        "displayName": "Periwinkle",
+        "canonical": "#2B50BE",
+        "tonalRamp": [
+          "#181F34",
+          "#253564",
+          "#2D489A",
+          "#345BD0",
+          "#6E88D3",
+          "#A3B1DB",
+          "#CFD5E8",
+          "#EFF0F6"
+        ]
+      },
+      "stage-strong-2": {
+        "role": "tertiary",
+        "displayName": "Lagoon",
+        "canonical": "#12828C",
+        "tonalRamp": [
+          "#153537",
+          "#1E656B",
+          "#219BA6",
+          "#23D2E1",
+          "#63D4DE",
+          "#9DDCE2",
+          "#CCE8EB",
+          "#EEF6F7"
+        ]
+      },
+      "stage-strong-3": {
+        "role": "tertiary",
+        "displayName": "Peach",
+        "canonical": "#C2462B",
+        "tonalRamp": [
+          "#341D18",
+          "#653025",
+          "#9A402C",
+          "#D15033",
+          "#D3806E",
+          "#DCADA3",
+          "#E8D3CE",
+          "#F6F0EF"
+        ]
+      },
+      "stage-strong-4": {
+        "role": "tertiary",
+        "displayName": "Sage",
+        "canonical": "#237A4B",
+        "tonalRamp": [
+          "#1A3325",
+          "#296043",
+          "#349360",
+          "#3EC67D",
+          "#75CD9D",
+          "#A7D8BD",
+          "#D0E7DA",
+          "#EFF6F2"
+        ]
+      },
+      "stage-strong-5": {
+        "role": "tertiary",
+        "displayName": "Lilac",
+        "canonical": "#774691",
+        "tonalRamp": [
+          "#291F2E",
+          "#4A3356",
+          "#6D4582",
+          "#8F57AD",
+          "#A985BC",
+          "#C4B0CF",
+          "#DDD4E2",
+          "#F3F0F4"
+        ]
+      },
+      "stage-strong-6": {
+        "role": "tertiary",
+        "displayName": "Rose",
+        "canonical": "#B23A5A",
+        "tonalRamp": [
+          "#321B21",
+          "#5E2C39",
+          "#8F384F",
+          "#C14365",
+          "#C9788E",
+          "#D6A9B5",
+          "#E6D1D6",
+          "#F5EFF1"
+        ]
+      },
+      "stage-strong-7": {
+        "role": "tertiary",
+        "displayName": "Butter",
+        "canonical": "#E0A11C",
+        "tonalRamp": [
+          "#382C15",
+          "#6C531E",
+          "#A77B20",
+          "#E2A422",
+          "#DFB763",
+          "#E2CC9D",
+          "#EBE1CC",
+          "#F7F4EE"
+        ]
+      },
+      "stage-strong-8": {
+        "role": "tertiary",
+        "displayName": "Slate",
+        "canonical": "#66708A",
+        "tonalRamp": [
+          "#23252A",
+          "#3D424C",
+          "#575E70",
+          "#707A95",
+          "#959BAD",
+          "#B9BCC6",
+          "#D8DADE",
+          "#F1F2F3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "mkt-hero": {
+        "displayName": "Mkt Hero",
+        "purpose": "Landing h1 at lg."
+      },
+      "mkt-display": {
+        "displayName": "Mkt Display",
+        "purpose": "Landing section titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Home greeting, stat figures."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Record titles, setup panel title."
+      },
+      "title-sm": {
+        "displayName": "Title Sm",
+        "purpose": "Screen and dialog titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "App default."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Metadata, hints, tags."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Count badges, timestamps."
+      },
+      "figures": {
+        "displayName": "Figures",
+        "purpose": "Tabular amounts and counts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgba(20,24,58,.05), 0 0 0 1px rgba(20,24,58,.05)",
+        "purpose": "Resting cards, panels, the current stage tile; replaces borders."
+      },
+      {
+        "name": "xs",
+        "value": "0 1px 2px rgba(20,24,58,.05)",
+        "purpose": "Inputs, message bubbles, switch thumb."
+      },
+      {
+        "name": "lift",
+        "value": "0 12px 24px -12px rgba(20,24,58,.22), 0 0 0 1px rgba(20,24,58,.06)",
+        "purpose": "Lead card on hover or drag."
+      },
+      {
+        "name": "pop",
+        "value": "0 16px 36px -12px rgba(20,24,58,.24), 0 0 0 1px rgba(20,24,58,.06)",
+        "purpose": "Menus, selects, popovers, tooltips."
+      },
+      {
+        "name": "modal",
+        "value": "0 30px 60px -20px rgba(20,24,58,.32), 0 0 0 1px rgba(20,24,58,.06)",
+        "purpose": "Dialogs and the won banner."
+      },
+      {
+        "name": "panel",
+        "value": "0 0 0 1px rgba(20,24,58,.06)",
+        "purpose": "Ring-only outline."
+      },
+      {
+        "name": "btn",
+        "value": "0 1px 2px rgba(20,24,58,.18)",
+        "purpose": "Navy primary button."
+      },
+      {
+        "name": "seg",
+        "value": "0 1px 2px rgba(20,24,58,.10), 0 0 0 1px rgba(20,24,58,.06)",
+        "purpose": "Selected segment."
+      },
+      {
+        "name": "mkt",
+        "value": "0 30px 60px -30px rgba(20,24,58,.28), 0 8px 20px -10px rgba(20,24,58,.10), 0 0 0 1px rgba(20,24,58,.05)",
+        "purpose": "Landing product shots."
+      },
+      {
+        "name": "mkt-sm",
+        "value": "0 10px 24px -14px rgba(20,24,58,.22), 0 0 0 1px rgba(20,24,58,.05)",
+        "purpose": "White chips and buttons on landing pastel panels."
+      }
+    ],
+    "motion": [
+      {
+        "name": "motion-fast",
+        "value": "140ms",
+        "purpose": "Hovers, menus, default transition duration."
+      },
+      {
+        "name": "motion-base",
+        "value": "220ms",
+        "purpose": "Scrim fade."
+      },
+      {
+        "name": "ease-soft",
+        "value": "cubic-bezier(.2,.8,.2,1)",
+        "purpose": "House easing for all state transitions."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Navy pill; one per view.",
+      "html": "<button class=\"ds-btn-primary\">Lead ekle</button>",
+      "css": ".ds-btn-primary{font-family:var(--font-sans);display:inline-flex;align-items:center;height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:600;box-shadow:var(--shadow-btn);transition:background-color 140ms cubic-bezier(.2,.8,.2,1)}.ds-btn-primary:hover{background:var(--accent-hover)}.ds-btn-primary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White pill with a strong hairline outline.",
+      "html": "<button class=\"ds-btn-secondary\">Vazgeç</button>",
+      "css": ".ds-btn-secondary{font-family:var(--font-sans);display:inline-flex;align-items:center;height:36px;padding:0 16px;border:1px solid var(--border-strong);border-radius:999px;background:var(--bg);color:var(--text);font-size:14px;font-weight:600;transition:background-color 140ms,border-color 140ms}.ds-btn-secondary:hover{background:var(--surface);border-color:rgba(20,24,58,.4)}.ds-btn-secondary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Filter Toggle",
+      "kind": "chip",
+      "refersTo": "toggle-pressed",
+      "description": "Pill toggle; pressed is mint with deep green text.",
+      "html": "<button class=\"ds-toggle\" aria-pressed=\"false\">Benim</button> <button class=\"ds-toggle\" aria-pressed=\"true\">Görev yok</button>",
+      "css": ".ds-toggle{font-family:var(--font-sans);height:32px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--text-muted);font-size:14px;font-weight:500;transition:background-color 140ms,color 140ms}.ds-toggle:hover{background:var(--surface-strong);color:var(--text)}.ds-toggle[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-bright)}.ds-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Borderless grey-mint pill; white on hover and focus.",
+      "html": "<span class=\"ds-search\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><input type=\"search\" placeholder=\"Ara\"></span>",
+      "css": ".ds-search{position:relative;display:flex;align-items:center;width:240px}.ds-search svg{position:absolute;left:12px;color:var(--text-muted)}.ds-search input{font-family:var(--font-sans);width:100%;height:32px;padding:0 12px 0 36px;border:1px solid transparent;border-radius:999px;background:var(--surface-strong);color:var(--text);font-size:14px;transition:background-color 140ms,border-color 140ms,box-shadow 140ms}.ds-search input:hover{background:var(--bg);border-color:var(--border-strong)}.ds-search input:focus-visible{outline:none;background:var(--bg);border-color:var(--accent);box-shadow:0 0 0 3px rgba(20,24,58,.2)}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "rail-item-active",
+      "description": "White rail; active item mint with deep green text.",
+      "html": "<nav class=\"ds-rail\"><a href=\"#\" class=\"ds-rail-item\" aria-current=\"page\">Pano</a><a href=\"#\" class=\"ds-rail-item\">Gelen kutusu</a><a href=\"#\" class=\"ds-rail-item\">Kişiler</a></nav>",
+      "css": ".ds-rail{font-family:var(--font-sans);display:flex;flex-direction:column;gap:2px;width:232px;padding:12px;background:var(--rail-bg);border-right:1px solid var(--rail-line)}.ds-rail-item{display:flex;align-items:center;height:36px;padding:0 12px;border-radius:16px;color:var(--rail-text);font-size:14px;font-weight:500;text-decoration:none;transition:background-color 140ms}.ds-rail-item:hover{background:var(--rail-hover)}.ds-rail-item[aria-current=page]{background:var(--rail-active);color:var(--rail-on-active);font-weight:600}.ds-rail-item:focus-visible{outline:2px solid var(--focus);outline-offset:2px}"
+    },
+    {
+      "name": "Tag Chip",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Stage-tint chip with a strong-colour dot.",
+      "html": "<span class=\"ds-tag\"><i></i>VIP</span>",
+      "css": ".ds-tag{font-family:var(--font-sans);display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 6px;border-radius:6px;background:var(--stage-4);color:var(--text);font-size:12px;font-weight:500}.ds-tag i{width:6px;height:6px;border-radius:999px;background:var(--stage-strong-4)}"
+    },
+    {
+      "name": "Lead Card",
+      "kind": "card",
+      "refersTo": "lead-card",
+      "description": "White, 16px corners, soft shadow, no border; detail rows chosen per board.",
+      "html": "<article class=\"ds-card\"><h3>Ayşe Yılmaz, mutfak yenileme</h3><p class=\"ds-sub\">Ayşe Yılmaz, Ev Atölyesi</p><p class=\"ds-row\">Telefon: 0532 000 00 00</p><p class=\"ds-msg\">Yarın keşfe gelebilir misiniz?</p><div class=\"ds-foot\"><b>₺41.500</b><span>2 g</span></div></article>",
+      "css": ".ds-card{font-family:var(--font-sans);display:flex;flex-direction:column;gap:8px;width:248px;padding:12px;border-radius:16px;background:var(--bg);color:var(--text);box-shadow:var(--shadow-card);transition:box-shadow 140ms}.ds-card:hover{box-shadow:var(--shadow-lift)}.ds-card h3{margin:0;font-size:14px;font-weight:600}.ds-sub,.ds-row{margin:0;font-size:12px;color:var(--text-muted)}.ds-msg{margin:0;padding:6px 8px;border-radius:12px;background:var(--surface);font-size:12px;color:var(--text-muted)}.ds-foot{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted)}.ds-foot b{font-size:14px;color:var(--text);font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Pipeline Strip",
+      "kind": "custom",
+      "refersTo": "stage-tile",
+      "description": "Pastel stage tiles with a colour dot; width weighted by amount.",
+      "html": "<ol class=\"ds-strip\"><li style=\"--t:var(--stage-1);--s:var(--stage-strong-1);flex-grow:1\"><span><i></i>Gelen talepler</span><small>3 lead · ₺12.000</small></li><li style=\"--t:var(--stage-2);--s:var(--stage-strong-2);flex-grow:2.2\"><span><i></i>Teklif</span><small>5 lead · ₺84.500</small></li><li style=\"--t:var(--stage-3);--s:var(--stage-strong-3);flex-grow:1.4\"><span><i></i>Görüşme</span><small>2 lead · ₺30.000</small></li></ol>",
+      "css": ".ds-strip{font-family:var(--font-sans);display:flex;gap:6px;margin:0;padding:0;list-style:none}.ds-strip li{flex-basis:0;min-width:144px;min-height:56px;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 12px;border-radius:16px;background:color-mix(in oklab,var(--t) 80%,var(--bg));color:var(--text);font-size:14px}.ds-strip span{display:flex;align-items:center;gap:6px;font-weight:600}.ds-strip i{width:8px;height:8px;border-radius:999px;background:var(--s)}.ds-strip small{font-size:12px;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Column Header",
+      "kind": "custom",
+      "refersTo": "board-column",
+      "description": "Name, count and total over a 4px stage-colour bar.",
+      "html": "<header class=\"ds-colhead\"><div><b>Teklif</b><span>5 lead</span><em>₺84.500</em></div><i></i></header>",
+      "css": ".ds-colhead{font-family:var(--font-sans);display:flex;flex-direction:column;gap:8px;width:256px;padding:4px 4px 6px}.ds-colhead div{display:flex;align-items:baseline;gap:8px}.ds-colhead b{font-size:14px;font-weight:600;color:var(--text)}.ds-colhead span{font-size:12px;color:var(--text-muted)}.ds-colhead em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}.ds-colhead i{height:4px;border-radius:999px;background:var(--stage-strong-2)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Desk",
+    "overview": "**Creative North Star: \"The Quiet Desk\"**\n\nLeadraCRM is a light, calm workspace that stays open all day. The ground is white with a faint mint cast, the work sits on soft white cards that float on gentle shadows instead of being boxed in by lines, and the only strong colour is a deep navy that carries text and the main action. Mint marks where you are and what is soft and safe; a deep green says \"active\" and \"done\". Stages of the pipeline are told apart by pastel tiles and a small dot or bar in each stage's own colour, never by loud fills.\n\nThe product model is simple and visible in the layout. Every board has three fixed system stages: \"Gelen talepler\" (incoming requests) on the left, and \"Kazanıldı\" (won) and \"Kaybedildi\" (lost) as closing zones. Between them sit the stages the user writes in their own words. Each board chooses which extra fields its cards show (phone, e-mail, source, custom fields). The design makes this legible: locked system stages read as dashed, locked rows in the setup panel; user stages read as numbered navy circles with editable fields.\n\nThe marketing site and the app share one language: the same navy, mint and ice pastels, the same pill buttons and one typeface. The site simply works at a larger scale, with 24px-cornered pastel panels, soft gradients from mint to ice, and one navy band before the footer. There is no dark theme; navy fields are limited to primary buttons, the won banner, the tooltip and the landing page's closing band.",
+    "keyCharacteristics": [
+      "White and faint-mint grounds (bg, canvas, surface); navy (#14183A) for text and the primary button.",
+      "Mint soft surfaces (#E1F4EC) for selected and pressed states; deep green (#08774F) for active text, progress and completion.",
+      "Generous, friendly corners: cards 16px, panels 20px, marketing panels 24px, buttons and toggles fully pill.",
+      "Soft shadows with a 5% navy ring do the job borders used to do; resting cards carry no border.",
+      "Eight pastel stage tints, each with a strong partner colour used only for small marks (dot, bar, current tile).",
+      "One family, Plus Jakarta Sans, for everything; tabular figures for every amount, count and time."
+    ],
+    "rules": [
+      {
+        "name": "The One Navy Voice Rule",
+        "body": "Navy is the only strong colour on a working screen. One navy primary button per view; everything else is white, mint or pastel.",
+        "section": "colors"
+      },
+      {
+        "name": "The Green Means Active Rule",
+        "body": "Deep green marks the current place or a finished step (active nav, pressed toggle, done step, drop target). It is never a button fill and never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Strong Colour Is a Mark Rule",
+        "body": "A stage's strong colour appears as a dot, a 4px bar, or the single current-stage tile. Lanes, cards and tags stay pastel or white, and every colour comes with the stage's name in text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Rule",
+        "body": "Every colour comes from `replica/design/tokens.json` (generated into `src/styles/tokens.css`); the framework's default palette is switched off. Literal hex values are allowed only for third-party brand marks.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Plus Jakarta Sans is the only typeface. Hierarchy comes from size and weight, never a second family, italics or letter-spaced capitals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Money Rule",
+        "body": "Every ₺ amount, count, time and percentage is set with tabular figures, usually at 600.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float, Don't Fence Rule",
+        "body": "Separate content by placing white cards on a tinted ground with a soft shadow and space between them. Hairlines are for headers, dividers inside a panel and the rail edge, not for boxing every card.",
+        "section": "layout"
+      },
+      {
+        "name": "The Same Board at Any Scale Rule",
+        "body": "Three leads or three thousand, columns keep 272px, empty stages keep a visible tile, and totals stay in the column header and the strip.",
+        "section": "layout"
+      },
+      {
+        "name": "The Lift Is a Verb Rule",
+        "body": "Beyond Card, a shadow means something is happening (hovered, dragged, opened). A surface at rest never wears Lift, Pop or Modal.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour from the token file and run the contrast check (`pairs` in tokens.json) after any change.",
+      "**Do** keep navy (#14183A) for text and the one primary button per view, mint (#E1F4EC) for selected and pressed surfaces, and deep green (#08774F) for active text and finished steps.",
+      "**Do** put white cards on Mint Canvas with the Card shadow instead of a border, at 16px corners; panels at 20px.",
+      "**Do** make buttons, toggles, segmented controls and search fields full pills.",
+      "**Do** show a stage with its pastel tint and a dot or 4px bar in its strong colour, always with its name; fill a whole tile with the strong colour only for a lead's current stage.",
+      "**Do** keep the three system stages (Gelen talepler, Kazanıldı, Kaybedildi) visibly fixed (locked, dashed) and the user's middle stages visibly editable.",
+      "**Do** set amounts, counts and times in tabular figures with the ₺ sign and Turkish formatting.",
+      "**Do** switch the focus ring to Mint Glow on navy fields by marking them `data-surface=\"dark\"`.",
+      "**Do** give every state a text or icon companion, keep text at 11px or larger and targets at 24px or larger."
+    ],
+    "donts": [
+      "**Don't** use the framework's default palette or literal hex values in components (third-party brand marks excepted).",
+      "**Don't** use deep green or a stage's strong colour as a large fill, a button fill or decoration.",
+      "**Don't** box cards and columns with borders; use space, tinted ground and the Card shadow.",
+      "**Don't** use sharp corners on containers or square buttons; nothing that holds content is under 6px.",
+      "**Don't** give resting surfaces Lift, Pop or Modal shadows, or use black shadows.",
+      "**Don't** add a second typeface, italic display type, or letter-spaced uppercase labels and kickers above headings.",
+      "**Don't** build a dark theme or large dark surfaces beyond the primary button, tooltip, won banner and the landing page's closing band.",
+      "**Don't** show invented customers, testimonials, logos, user counts or prices; demo data is always labelled as an example."
+    ]
+  }
+}

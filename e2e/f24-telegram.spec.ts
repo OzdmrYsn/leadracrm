@@ -8,7 +8,7 @@ const TOKEN = "100200300:DENEME-yerel-taklit-belirteci-0001";
 const BOT = "@deneme_100200300_bot";
 
 type Channel = { id: string; kind: string; name: string; status: string; lastEventAt: string | null; lastError: string | null };
-type Message = { id: string; body: string; direction: string; status: string; errorCode: string | null };
+type Message = { id: string; body: string; direction: string; status: string; errorCode: string | null; file?: { kind: string } | null };
 type Conversation = { id: string; contactName: string; channel: { kind: string; name: string }; leadId: string | null };
 
 const control = async (request: APIRequestContext, data: Record<string, unknown>) => {
@@ -73,7 +73,7 @@ test.describe("F24 Telegram kanalı (yerel Telegram taklidiyle)", () => {
     expect((await channels(page))[0].lastEventAt).not.toBeNull();
   });
 
-  test("F24-E1 aynı güncelleme iki kez gelirse tek mesaj yazılır; grup mesajı atlanır; fotoğraf yer tutucuyla gelir", async ({ page }) => {
+  test("F24-E1 aynı güncelleme iki kez gelirse tek mesaj yazılır; grup mesajı atlanır; fotoğraf indirilip mesaja bağlanır", async ({ page }) => {
     expect((await connect(page)).status()).toBe(201);
     const first = await control(page.request, { action: "message", chatId: 700200, firstName: "Emre", text: "İlk mesaj" });
     // Telegram yanıt alamazsa aynı güncellemeyi yeniden gönderir.
@@ -84,7 +84,11 @@ test.describe("F24 Telegram kanalı (yerel Telegram taklidiyle)", () => {
     const all = await conversations(page);
     expect(all.filter((item) => item.channel.kind === "telegram" && item.channel.name === BOT).map((item) => item.contactName)).toEqual(["Emre"]);
     const conversation = await telegramConversation(page, "Emre");
-    expect((await messagesOf(page, conversation.id)).map((message) => message.body)).toEqual(["İlk mesaj", "[Fotoğraf] ölçü fotoğrafı"]);
+    // Fotoğraf Telegram'dan indirilip mesaja bağlanır; metin açıklamasıdır.
+    expect((await messagesOf(page, conversation.id)).map((message) => [message.body, message.file?.kind ?? null])).toEqual([
+      ["İlk mesaj", null],
+      ["ölçü fotoğrafı", "picture"],
+    ]);
     // İkinci mesaj yeni lead açmaz.
     await gotoBoard(page);
     await expect(card(column(page, STAGE.incoming), "Telegram talebi").filter({ hasText: "Emre" })).toHaveCount(1);

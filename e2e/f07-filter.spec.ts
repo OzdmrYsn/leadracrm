@@ -84,6 +84,20 @@ test.describe("F07 ara ve filtrele", () => {
     await panel.getByRole("checkbox", { name: "Acil" }).check();
     // Seçili etiketlerden en az birini taşıyanlar.
     await expect(cards(page)).toHaveCount(2);
+    // "Hepsi": iki etiketi birden taşıyan lead yok; Bayi ve VIP'i birlikte taşıyan tek lead var.
+    const mode = panel.getByRole("group", { name: t.filter.tagMode });
+    await expect(mode.getByRole("button", { name: t.filter.tagModeAny })).toHaveAttribute("aria-pressed", "true");
+    await mode.getByRole("button", { name: t.filter.tagModeAll }).click();
+    await expect(cards(page)).toHaveCount(0);
+    await panel.getByRole("checkbox", { name: "Acil" }).uncheck();
+    await expect(mode).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(1);
+    await panel.getByRole("checkbox", { name: "Bayi" }).check();
+    await expect(cards(page)).toHaveCount(1);
+    await expect(card(page, "Mutfak yenileme")).toBeVisible();
+    await mode.getByRole("button", { name: t.filter.tagModeAny }).click();
+    await panel.getByRole("checkbox", { name: "Bayi" }).uncheck();
+    await panel.getByRole("checkbox", { name: "Acil" }).check();
     await panel.getByRole("checkbox", { name: "VIP" }).uncheck();
     await panel.getByRole("checkbox", { name: "Acil" }).uncheck();
 

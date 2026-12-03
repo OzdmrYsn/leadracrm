@@ -39,7 +39,8 @@ export function LeadPicker({
       items={list.map((lead) => ({
         id: lead.id,
         title: lead.name,
-        subtitle: [lead.contactName, lead.companyName].filter(Boolean).join(" · ") || null,
+        // Kişi ve şirket, panodaki kart gibi virgülle: "Deniz Arslan, Kuzey Mobilya".
+        subtitle: [lead.contactName, lead.companyName].filter(Boolean).join(", ") || null,
       }))}
       loading={leads.isPending}
       query={query}

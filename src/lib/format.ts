@@ -72,3 +72,17 @@ export function formatDateTime(iso: string, locale: string, timeZone: string, da
   if (dateFormat === "text") return new Intl.DateTimeFormat(locale, { timeZone, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
   return `${numericDate(new Date(iso), timeZone, dateFormat, true)} ${formatTime(iso, locale, timeZone)}`;
 }
+
+/** Dosya boyutu, Türkçe ondalıkla: "840 B", "312 KB", "1,4 MB". */
+export function formatBytes(bytes: number, locale = "tr-TR"): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const digits = value < 10 && unit > 0 ? 1 : 0;
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`;
+}

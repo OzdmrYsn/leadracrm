@@ -14,7 +14,7 @@ export function Spinner({ label }: { label: string }) {
 
 /** İçerik yüklenirken yer tutucu. Yüklenen bölgeye aria-busy verin; iskeletin kendisi gizlidir. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-sm bg-surface-strong", className)} />;
+  return <div aria-hidden className={cn("animate-pulse rounded-md bg-surface-strong", className)} />;
 }
 
 /** Boş durum: ne olmadığını ve sıradaki adımı söyler. */
@@ -30,9 +30,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
       {icon ? (
-        <span aria-hidden className="flex size-14 items-center justify-center rounded-pill bg-accent-soft text-accent [&_svg]:size-6">
+        <span aria-hidden className="flex size-12 items-center justify-center rounded-lg border bg-bg text-muted shadow-card [&_svg]:size-5">
           {icon}
         </span>
       ) : null}
@@ -59,7 +59,7 @@ export function Notice({ tone = "info", icon, children }: { tone?: NoticeTone; i
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={cn("flex items-start gap-2 rounded-md px-3 py-2 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0", noticeTones[tone])}
+      className={cn("flex items-start gap-2.5 rounded-md px-3 py-2.5 text-sm [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0", noticeTones[tone])}
     >
       {icon}
       <div className="min-w-0">{children}</div>

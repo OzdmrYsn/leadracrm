@@ -67,7 +67,8 @@ test.describe("F21 Bugün ekranı ve kazanım kutlaması", () => {
     // Şerit süstür (ekran okuyucuya duyuru durum satırından gider); adı ve tutarı gösterir, kendiliğinden kaybolur.
     const banner = page.getByText(t.board.wonBanner, { exact: true });
     await expect(banner).toBeVisible();
-    await expect(page.getByText("Mutfak yenileme · ₺64.000")).toBeVisible();
+    await expect(banner.locator("..").locator("..")).toContainText("Mutfak yenileme");
+    await expect(banner.locator("..").locator("..")).toContainText("₺64.000");
     await expect(card(column(page, STAGE.talk), "Mutfak yenileme")).toHaveCount(0);
     await expectNoA11yViolations(page);
     await expect(banner).toHaveCount(0, { timeout: 8000 });

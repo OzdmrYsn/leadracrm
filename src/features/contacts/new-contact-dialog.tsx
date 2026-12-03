@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type RefObject } from "react";
-import { TriangleAlert } from "lucide-react";
+import { Building2, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -98,21 +98,34 @@ function NewContactForm({ ws, locale, onDone }: { ws: string; locale: string; on
           />
         </Field>
       </div>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-fg">{t.contacts.company}</span>
-        <div className="flex flex-wrap items-center gap-2">
-          {company ? <span className="min-w-0 truncate text-sm text-fg">{company.name}</span> : null}
+        {/* Seçilen şirket bir çip olarak durur; yanında değiştirme ve kaldırma. */}
+        <div className="flex min-h-9 flex-wrap items-center gap-1.5">
+          {company ? (
+            <span className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-md bg-surface-strong pr-1 pl-2.5 text-sm font-medium text-fg">
+              <Building2 aria-hidden className="size-4 shrink-0 text-muted" />
+              <span className="min-w-0 truncate">{company.name}</span>
+              <button
+                type="button"
+                onClick={() => setCompany(null)}
+                className="inline-flex h-6 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs font-medium text-muted transition-colors hover:bg-bg hover:text-fg"
+              >
+                <X aria-hidden className="size-3" />
+                {t.company.unlink}
+              </button>
+            </span>
+          ) : null}
           <CompanyPicker
             ws={ws}
             locale={locale}
             onPick={async (id, pickedName) => setCompany({ id, name: pickedName })}
-            trigger={<Button size="sm">{company ? t.company.change : t.company.link}</Button>}
+            trigger={
+              <Button size="sm" variant={company ? "ghost" : "secondary"} icon={company ? undefined : <Building2 aria-hidden />}>
+                {company ? t.company.change : t.company.link}
+              </Button>
+            }
           />
-          {company ? (
-            <Button variant="ghost" size="sm" onClick={() => setCompany(null)}>
-              {t.company.unlink}
-            </Button>
-          ) : null}
         </div>
       </div>
       <div className="flex justify-end gap-2 pt-2">

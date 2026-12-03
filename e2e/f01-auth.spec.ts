@@ -1,4 +1,4 @@
-import { column, expect, expectNoA11yViolations, expectNoHorizontalOverflow, fill, t, test, WS } from "./support";
+import { expect, expectNoA11yViolations, expectNoHorizontalOverflow, fill, t, test, WS } from "./support";
 import type { Browser, Page } from "@playwright/test";
 
 // Kayıt, giriş, e-posta doğrulama, şifre sıfırlama ve davet. E-postalar gerçekten gönderilmez: yerel giden kutusuna
@@ -51,7 +51,7 @@ async function strictPage(browser: Browser, baseURL: string) {
 }
 
 test.describe("F01 kayıt, giriş ve çıkış", () => {
-  test("F01-H1 kayıt: çalışma alanı Türkçe aşamalarla kurulur; e-posta bağlantıyla doğrulanır", async ({ page }) => {
+  test("F01-H1 kayıt: çalışma alanı hazır ara aşama olmadan kurulur, pano kurulumla açılır; e-posta bağlantıyla doğrulanır", async ({ page }) => {
     await page.goto("/signup");
     await expect(page.getByRole("heading", { level: 1, name: a.signupTitle })).toBeVisible();
     await expect(page.getByText(a.devNotice)).toBeVisible();
@@ -59,9 +59,9 @@ test.describe("F01 kayıt, giriş ve çıkış", () => {
 
     await signUp(page, { name: "Gülşen Çınar", email: "gulsen@ornek.test", workspace: "Çınar Mobilya & Dekor" });
     await expect(page).toHaveURL(/\/w\/cinar-mobilya-dekor\/pipelines$/);
-    // Gelen talepler sütunu yalnız talep varken görünür.
-    for (const stage of ["İlk temas", "Görüşme", "Teklif"]) await expect(column(page, stage)).toBeVisible();
-    await expect(page.getByText(t.board.emptyBoardTitle)).toBeVisible();
+    // Hazır ara aşama yoktur: pano, aşamaların yazıldığı kurulumla açılır. Sistem aşamaları Türkçedir.
+    await expect(page.getByRole("heading", { name: t.pipeline.setup.title })).toBeVisible();
+    for (const stage of ["İlk temas", "Görüşme", "Teklif"]) await expect(page.getByRole("region", { name: stage })).toHaveCount(0);
     await expect(page.getByRole("button", { name: fill(a.accountMenu, { name: "Gülşen Çınar" }) })).toBeVisible();
 
     // Yeni hesap yalnız kendi çalışma alanını görür; deneme aboneliğiyle başlar.
@@ -70,12 +70,14 @@ test.describe("F01 kayıt, giriş ve çıkış", () => {
       workspace: { currency: string };
       user: { isAdmin: boolean };
       lossReasons: unknown[];
+      pipelines: Array<{ stages: Array<{ kind: string; name: string }> }>;
       emailVerified: boolean;
       subscription: { state: string; seats: number };
     };
     expect(session.workspace.currency).toBe("TRY");
     expect(session.user.isAdmin).toBe(true);
     expect(session.lossReasons).toHaveLength(4);
+    expect(session.pipelines[0].stages.map((stage) => `${stage.kind}:${stage.name}`)).toEqual(["incoming:Gelen talepler", "won:Kazanıldı", "lost:Kaybedildi"]);
     expect(session.subscription).toMatchObject({ state: "trialing", seats: 10 });
 
     // E-posta doğrulanmamış: uyarı her ekranda durur; iletideki bağlantı doğrular.
@@ -93,7 +95,7 @@ test.describe("F01 kayıt, giriş ve çıkış", () => {
     await expect(page.getByText(a.verified)).toBeVisible();
     await expectNoA11yViolations(page);
     await page.goto("/w/cinar-mobilya-dekor/pipelines");
-    await expect(column(page, "İlk temas")).toBeVisible();
+    await expect(page.getByRole("heading", { name: t.pipeline.setup.title })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: a.unverified })).toHaveCount(0);
   });
 

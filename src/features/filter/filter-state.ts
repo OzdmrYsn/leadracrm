@@ -8,6 +8,8 @@ export type LeadFilterState = {
   /** "any", "me", "none" ya da kullanıcı kimliği. */
   responsible: string;
   tagIds: Id[];
+  /** Birden çok etiket seçiliyken: "any" herhangi birini, "all" hepsini taşıyanlar. */
+  tagMode: "any" | "all";
   noTask: boolean;
   unread: boolean;
   /** Yalnız liste. "any" ya da aşama kimliği. */
@@ -22,6 +24,7 @@ export const emptyFilter: LeadFilterState = {
   query: "",
   responsible: ANY,
   tagIds: [],
+  tagMode: "any",
   noTask: false,
   unread: false,
   stageId: ANY,
@@ -36,6 +39,7 @@ export function toLeadFilter(state: LeadFilterState, scope: "board" | "list", qu
     query: query.trim() || undefined,
     responsible: state.responsible === ANY ? undefined : state.responsible,
     tagIds: state.tagIds.length > 0 ? state.tagIds : undefined,
+    tagMode: state.tagMode === "all" && state.tagIds.length > 1 ? "all" : undefined,
     noTask: state.noTask || undefined,
     unread: state.unread || undefined,
     stageId: scope === "list" && state.stageId !== ANY ? state.stageId : undefined,
@@ -78,6 +82,7 @@ export function fromSaved(criteria: Record<string, unknown>): LeadFilterState {
     query: text(criteria.query, ""),
     responsible: text(criteria.responsible, ANY),
     tagIds: Array.isArray(criteria.tagIds) ? criteria.tagIds.filter((id): id is Id => typeof id === "string") : [],
+    tagMode: criteria.tagMode === "all" ? "all" : "any",
     noTask: criteria.noTask === true,
     unread: criteria.unread === true,
     stageId: text(criteria.stageId, ANY),

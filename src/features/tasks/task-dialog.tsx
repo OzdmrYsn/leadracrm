@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent, type RefObject } from "react";
-import { TriangleAlert } from "lucide-react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { Kanban, Search, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/feedback";
+import { DateInput } from "@/components/ui/date-input";
 import { Field, Input } from "@/components/ui/field";
-import { Dialog } from "@/components/ui/overlay";
+import { Dialog, DialogClose } from "@/components/ui/overlay";
 import { Select } from "@/components/ui/select";
 import { LeadPicker } from "@/features/leads/lead-picker";
 import { useI18n } from "@/i18n";
@@ -21,19 +22,22 @@ const HOUR = 3_600_000;
 
 function TaskForm({
   ws,
+  formId,
+  create,
   session,
   target,
   initialDay,
   onDone,
 }: {
   ws: string;
+  formId: string;
+  create: ReturnType<typeof useCreateTask>;
   session: Session;
   target?: TaskTarget;
   initialDay?: string;
   onDone: () => void;
 }) {
   const { t } = useI18n();
-  const create = useCreateTask(ws);
   const timeZone = session.workspace.timezone;
 
   const [picked, setPicked] = useState<TaskTarget | null>(target ?? null);
@@ -51,14 +55,19 @@ function TaskForm({
     { label: t.tasks.nextWeek, apply: () => [addDays(dayOf(Date.now(), timeZone), 7), "10:00"] },
   ];
 
+  // Çift tıklama iki görev açmasın: ilk gönderim sürerken ikincisi yok sayılır (düğmenin kapanması bir çizim sonra gelir).
+  const sending = useRef(false);
+
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (sending.current) return;
     const next: typeof errors = {};
     if (!picked) next.target = t.tasks.targetRequired;
     if (!isDay(day) || !isTime(time)) next.due = t.tasks.dueRequired;
     setErrors(next);
     if (!picked || next.due) return;
 
+    sending.current = true;
     create.mutate(
       {
         leadId: picked.kind === "lead" ? picked.id : undefined,
@@ -69,12 +78,18 @@ function TaskForm({
         dueAt: zonedToUtc(day, time, timeZone).toISOString(),
         responsibleUserId: responsible === UNASSIGNED ? null : responsible,
       },
-      { onSuccess: onDone, onError: (problem) => setErrors({ form: errorText(problem, t) }) },
+      {
+        onSuccess: onDone,
+        onError: (problem) => setErrors({ form: errorText(problem, t) }),
+        onSettled: () => {
+          sending.current = false;
+        },
+      },
     );
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {errors.form ? (
         <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
           {errors.form}
@@ -82,7 +97,7 @@ function TaskForm({
       ) : null}
 
       {target ? null : (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-fg">
             {t.tasks.target}
             <span aria-hidden className="text-danger">
@@ -90,8 +105,14 @@ function TaskForm({
               *
             </span>
           </span>
+          {/* Seçilen kayıt adıyla durur; seçici yanında. Seçilmemişse yalnız düğme görünür. */}
           <div className="flex flex-wrap items-center gap-2">
-            {picked ? <span className="min-w-0 truncate text-sm text-fg">{picked.name}</span> : null}
+            {picked ? (
+              <span className="inline-flex h-8 max-w-full min-w-0 items-center gap-2 rounded-md bg-surface-strong px-2.5 text-sm font-medium text-fg">
+                <Kanban aria-hidden className="size-4 shrink-0 text-muted" />
+                <span className="truncate">{picked.name}</span>
+              </span>
+            ) : null}
             <LeadPicker
               ws={ws}
               locale={session.workspace.locale}
@@ -99,7 +120,11 @@ function TaskForm({
                 setPicked({ kind: "lead", id: lead.id, name: lead.name });
                 setErrors((current) => ({ ...current, target: undefined }));
               }}
-              trigger={<Button size="sm">{picked ? t.leadPicker.change : t.leadPicker.pick}</Button>}
+              trigger={
+                <Button size="sm" variant={picked ? "ghost" : "secondary"} icon={picked ? undefined : <Search aria-hidden />}>
+                  {picked ? t.leadPicker.change : t.leadPicker.pick}
+                </Button>
+              }
             />
           </div>
           {errors.target ? (
@@ -109,6 +134,10 @@ function TaskForm({
           ) : null}
         </div>
       )}
+
+      <Field id="task-text" label={t.tasks.text}>
+        <Input id="task-text" value={text} onChange={(event) => setText(event.target.value)} placeholder={t.tasks.textPlaceholder} maxLength={2000} autoFocus={Boolean(target)} />
+      </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="task-type" label={t.tasks.type}>
@@ -124,12 +153,22 @@ function TaskForm({
         </Field>
       </div>
 
-      <Field id="task-text" label={t.tasks.text}>
-        <Input id="task-text" value={text} onChange={(event) => setText(event.target.value)} placeholder={t.tasks.textPlaceholder} maxLength={2000} autoFocus={Boolean(target)} />
-      </Field>
-
-      <div className="flex flex-col gap-2">
-        <div role="group" aria-label={t.tasks.presets} className="flex flex-wrap gap-2">
+      {/* Son tarih: tarih ve saat yan yana; varsa hata hemen altında, sonra hazır seçenekler. */}
+      <div className="flex flex-col gap-2.5">
+        <div className="grid grid-cols-2 gap-4">
+          <Field id="task-day" label={t.tasks.date} required>
+            <DateInput id="task-day" pickLabel={t.common.pickDate} value={day} onChange={(next) => setDay(next ?? "")} aria-invalid={errors.due ? true : undefined} required />
+          </Field>
+          <Field id="task-time" label={t.tasks.time} required>
+            <Input id="task-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={errors.due ? true : undefined} required />
+          </Field>
+        </div>
+        {errors.due ? (
+          <p role="alert" className="text-xs text-danger">
+            {errors.due}
+          </p>
+        ) : null}
+        <div role="group" aria-label={t.tasks.presets} className="flex flex-wrap gap-1.5">
           {presets.map((preset) => (
             <Button
               key={preset.label}
@@ -145,28 +184,6 @@ function TaskForm({
             </Button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <Field id="task-day" label={t.tasks.date} required>
-            <Input id="task-day" type="date" value={day} onChange={(event) => setDay(event.target.value)} aria-invalid={errors.due ? true : undefined} required />
-          </Field>
-          <Field id="task-time" label={t.tasks.time} required>
-            <Input id="task-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={errors.due ? true : undefined} required />
-          </Field>
-        </div>
-        {errors.due ? (
-          <p role="alert" className="text-xs text-danger">
-            {errors.due}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex justify-end gap-2 pt-2">
-        <Button variant="ghost" onClick={onDone}>
-          {t.common.cancel}
-        </Button>
-        <Button type="submit" variant="primary" loading={create.isPending}>
-          {t.tasks.submit}
-        </Button>
       </div>
     </form>
   );
@@ -192,6 +209,9 @@ export function TaskDialog({
   returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const { t } = useI18n();
+  const formId = useId();
+  // Gönderim durumu pencerede tutulur: düğmeler pencerenin alt şeridindedir, form'a id ile bağlanır.
+  const create = useCreateTask(ws);
   return (
     <Dialog
       title={t.tasks.newTitle}
@@ -200,8 +220,18 @@ export function TaskDialog({
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button variant="ghost">{t.common.cancel}</Button>
+          </DialogClose>
+          <Button type="submit" form={formId} variant="primary" loading={create.isPending}>
+            {t.tasks.submit}
+          </Button>
+        </>
+      }
     >
-      <TaskForm ws={ws} session={session} target={target} initialDay={initialDay} onDone={() => onOpenChange(false)} />
+      <TaskForm ws={ws} formId={formId} create={create} session={session} target={target} initialDay={initialDay} onDone={() => onOpenChange(false)} />
     </Dialog>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Ellipsis, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { Ellipsis, Kanban, List, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { propLabel, propRow } from "@/components/app/record";
 import { AccessLevelControl, type AccessLevel } from "@/components/ui/access-level";
-import { Button } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Button, segmentClass, segmentRail, ToggleButton } from "@/components/ui/button";
+import { Field, Input, SearchInput, Textarea } from "@/components/ui/field";
 import { Dialog, DialogClose, Menu, Tabs, Tooltip } from "@/components/ui/overlay";
 import { Select } from "@/components/ui/select";
 import { Tag, type StageColor } from "@/components/ui/tag";
@@ -120,7 +121,8 @@ export function OverlayDemo() {
             </>
           }
         >
-          <p className="text-sm text-fg">Mutfak yenileme · Deniz Arslan</p>
+          <p className="text-sm text-fg">Mutfak yenileme</p>
+          <p className="text-sm text-muted">Deniz Arslan, Kuzey Mobilya</p>
         </Dialog>
 
         <Menu
@@ -192,6 +194,78 @@ export function AccessDemo() {
           />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Araç çubuğu: arama, hızlı süzgeçler ve bölümlü seçim (pano/liste). */
+export function ToolbarDemo() {
+  const [quick, setQuick] = useState<Record<string, boolean>>({ mine: true, noTask: false, unread: false });
+  const [view, setView] = useState<"board" | "list">("board");
+  const labels: Record<string, string> = { mine: "Benim", noTask: "Görevsiz", unread: "Okunmamış" };
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2">
+      <label htmlFor="demo-search" className="sr-only">
+        Lead ara
+      </label>
+      <SearchInput id="demo-search" placeholder="Lead, kişi ya da şirket ara" className="w-full sm:w-64" />
+      {Object.keys(labels).map((key) => (
+        <ToggleButton key={key} pressed={quick[key]} onClick={() => setQuick((current) => ({ ...current, [key]: !current[key] }))}>
+          {labels[key]}
+        </ToggleButton>
+      ))}
+      <span className={`${segmentRail} sm:ml-auto`}>
+        <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")} className={segmentClass(view === "board")}>
+          <Kanban aria-hidden />
+          Pano
+        </button>
+        <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")} className={segmentClass(view === "list")}>
+          <List aria-hidden />
+          Liste
+        </button>
+      </span>
+    </div>
+  );
+}
+
+const owners = [
+  { value: "ada", label: "Ada Er" },
+  { value: "bora", label: "Bora Şahin" },
+  { value: "none", label: "Sorumlu yok" },
+];
+
+/** Kayıt paneli: solda soluk etiket, sağda çerçevesiz (ghost) denetim; düzenleme yerinde yapılır. */
+export function RecordDemo() {
+  const [owner, setOwner] = useState("ada");
+  const [stage, setStage] = useState("talk");
+  return (
+    <div className="flex max-w-md flex-col gap-0.5 rounded-xl border p-2">
+      <div className={propRow}>
+        <span className={propLabel}>
+          Sorumlu
+        </span>
+        <Select variant="ghost" value={owner} onValueChange={setOwner} options={owners} aria-label="Sorumlu" />
+      </div>
+      <div className={propRow}>
+        <span className={propLabel}>Aşama</span>
+        <Select variant="ghost" value={stage} onValueChange={setStage} options={stageOptions} aria-label="Aşama" />
+      </div>
+      <div className={propRow}>
+        <label htmlFor="demo-budget" className={propLabel}>
+          Tutar
+        </label>
+        <Input id="demo-budget" variant="ghost" defaultValue="₺64.000" inputMode="decimal" />
+      </div>
+      <div className={propRow}>
+        <label htmlFor="demo-phone" className={propLabel}>
+          Telefon
+        </label>
+        <Input id="demo-phone" variant="ghost" placeholder="Ekleyin" type="tel" />
+      </div>
+      <div className={propRow}>
+        <span className={propLabel}>Kaynak</span>
+        <span className="px-2 text-sm text-fg">Telegram</span>
+      </div>
     </div>
   );
 }

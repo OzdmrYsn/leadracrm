@@ -12,6 +12,13 @@ import { ScreenHeader } from "./shell";
 
 const UNASSIGNED = "none";
 
+/**
+ * Kayıt panelindeki özellik satırı: solda soluk etiket, sağda değer. Değer tarafındaki denetimler (seçici, girdi)
+ * "ghost" görünümdedir; satır bir tablo gibi okunur, düzenleme yerinde yapılır.
+ */
+export const propRow = "grid min-h-9 grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-center gap-x-2 rounded-md px-2";
+export const propLabel = "truncate py-1.5 text-sm text-muted";
+
 /** Kayıt kartından listeye dönüş. */
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
@@ -97,11 +104,12 @@ export function ResponsibleSelect({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-1 px-2 py-1">
-      <label htmlFor={id} className="text-xs text-muted">
+    <div className={propRow}>
+      <label htmlFor={id} className={propLabel}>
         {t.lead.responsible}
       </label>
       <Select
+        variant="ghost"
         id={id}
         value={value ?? UNASSIGNED}
         disabled={disabled}

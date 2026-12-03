@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { Input } from "@/components/ui/field";
 import { useI18n } from "@/i18n";
+import { propLabel, propRow } from "./record";
 
 /**
  * Satır içi düzenlenebilir alan. Görüntülerken bir düğmedir; seçilince girdiye döner.
@@ -77,13 +78,9 @@ export function InlineField({
 
   if (!editing) {
     return (
-      <button
-        type="button"
-        onClick={start}
-        className="group flex w-full flex-col gap-0.5 rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-strong"
-      >
-        <span className="text-xs text-muted">{label}</span>
-        <span className={cn("flex items-center justify-between gap-2 text-fg", strong ? "text-lg font-semibold tabular-nums" : "text-sm")}>
+      <button type="button" onClick={start} className={cn(propRow, "group w-full text-left transition-colors hover:bg-surface-strong")}>
+        <span className={propLabel}>{label}</span>
+        <span className={cn("flex items-center justify-between gap-2 py-1.5 text-fg", strong ? "text-base font-semibold tabular-nums" : "text-sm")}>
           <span className="min-w-0 break-words">{display}</span>
           <Pencil aria-hidden className="size-3 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </span>
@@ -93,10 +90,11 @@ export function InlineField({
   }
 
   return (
-    <div className="flex flex-col gap-1 px-2 py-1">
-      <label htmlFor={id} className="text-xs text-muted">
+    <div className={cn(propRow, "items-start py-0.5")}>
+      <label htmlFor={id} className={propLabel}>
         {label}
       </label>
+      <div className="flex min-w-0 flex-col gap-1">
       <Input
         id={id}
         value={draft}
@@ -108,10 +106,12 @@ export function InlineField({
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note`}
         autoFocus
+        className="h-8 px-2"
       />
       <p id={`${id}-note`} role={error ? "alert" : undefined} className={error ? "text-xs text-danger" : "text-xs text-muted"}>
         {error ?? t.lead.editHint}
       </p>
+      </div>
     </div>
   );
 }

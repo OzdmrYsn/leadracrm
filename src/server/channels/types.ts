@@ -13,8 +13,15 @@ export type InboundEvent =
       contactName: string;
       text: string;
       externalMessageId: string | null;
+      /** Kişi kartına yazılacak iletişim bilgisi (ör. "+905551234567"); verilmezse sohbet kimliği yazılır. */
+      handle?: string;
+      /** Mesajın eki (görsel ya da dosya): kanaldan sonradan indirilir; indirilemezse metindeki yer tutucu kalır. */
+      media?: InboundMedia;
     }
   | { type: "status"; eventId: string; externalMessageId: string; status: "sent" | "delivered" | "read" | "failed"; errorCode?: string };
+
+/** Gelen ek: kanaldaki kimliği (ref) ve biliniyorsa adı, türü ve açıklaması. */
+export type InboundMedia = { kind: "picture" | "file"; ref: string; name?: string; mime?: string; caption?: string };
 
 /** Gönderim hatası. code arayüzde okunur bir nedene çevrilir; unauthorized kanalın koptuğu anlamına gelir. */
 export type SendFailure = "unauthorized" | "recipient_blocked" | "rate_limited" | "unreachable" | "rejected" | "window_closed";
@@ -48,6 +55,16 @@ export type Connected = {
 
 export type ChannelAdapter<Input = Record<string, string>> = {
   kind: ChannelKind;
+  /**
+   * Bildirim adresi hizmetin kendi panelinde elle girilir (WhatsApp). Bağlanınca adres ve doğrulama değeri yöneticiye
+   * bir kez gösterilir; hizmet adresi doğrulamak için bu değeri sorar.
+   */
+  manualWebhook?: boolean;
+  /**
+   * Bildirim imzayla doğrulanıyorsa: ham gövde ve başlıklardan imzayı denetler. Verilmezse bildirim, bağlanırken
+   * hizmete bildirilen gizli başlıkla doğrulanır (Telegram).
+   */
+  verify?: (credentials: Record<string, string>, rawBody: string, headers: Headers) => boolean;
   /** Anahtarı hizmete sorarak doğrular ve hesabı tanır. Bildirim adresine dokunmaz. */
   identify: (input: Input, origin: string) => Promise<Connected>;
   /** Bildirim adresini kurar. Hesabın başka bir çalışma alanına bağlı olmadığı anlaşıldıktan sonra çağrılır. */
@@ -56,9 +73,22 @@ export type ChannelAdapter<Input = Record<string, string>> = {
   disconnect: (credentials: Record<string, string>, origin: string) => Promise<void>;
   /** Bildirimin gövdesini olaylara çevirir. Tanımadığı güncellemeleri atlar. */
   parse: (body: unknown) => InboundEvent[];
+  /** Gelen ekin baytlarını kanaldan indirir. Verilmezse gelen ekler yer tutucuyla kalır. */
+  fetchMedia?: (credentials: Record<string, string>, media: InboundMedia, origin: string) => Promise<{ bytes: Uint8Array; mime: string; name: string }>;
+  /** Görsel ya da dosya gönderir (isteğe bağlı açıklamayla). Verilmezse kanal ek gönderemez. */
+  sendFile?: (
+    credentials: Record<string, string>,
+    chatId: string,
+    file: OutgoingFile,
+    caption: string | null,
+    origin: string,
+  ) => Promise<{ externalMessageId: string | null }>;
   /** Metin gönderir; hizmetin verdiği mesaj kimliğini döndürür. Hata ChannelError olarak fırlar. */
   send: (credentials: Record<string, string>, chatId: string, text: string, origin: string) => Promise<{ externalMessageId: string | null }>;
 };
+
+/** Kanala gönderilecek ek. */
+export type OutgoingFile = { name: string; mime: string; bytes: Uint8Array; kind: "picture" | "file" };
 
 /** Dış hizmete istek: 10 saniyede yanıt gelmezse "ulaşılamadı" sayılır. */
 export async function callService(url: string, init: RequestInit): Promise<Response> {

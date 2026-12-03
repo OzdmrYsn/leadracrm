@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Check, TriangleAlert } from "lucide-react";
+import { factLabel, factList, factRow, SettingsSection, settingsCard, settingsCardBody, settingsCardFooter, settingsPage } from "@/components/app/settings-frame";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -10,6 +11,7 @@ import { errorText } from "@/lib/errors";
 import { useGroups, useSession, useUpdateProfile } from "@/lib/hooks";
 import type { Session } from "@/lib/types";
 import { RightsSummary } from "./rights-editor";
+import { SecurityCard } from "./security-section";
 
 function ProfileForm({ ws, session, groupName }: { ws: string; session: Session; groupName: string | null }) {
   const { t } = useI18n();
@@ -33,44 +35,50 @@ function ProfileForm({ ws, session, groupName }: { ws: string; session: Session;
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
-      {problem ? (
-        <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
-          {problem}
-        </Notice>
-      ) : null}
-      {saved && !dirty ? (
-        <Notice tone="success" icon={<Check aria-hidden />}>
-          {t.profile.saved}
-        </Notice>
-      ) : null}
-      <Field id={`${id}-name`} label={t.profile.name} error={nameError} required>
-        <Input
-          id={`${id}-name`}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={120}
-          autoComplete="name"
-          aria-invalid={nameError ? true : undefined}
-          aria-describedby={nameError ? `${id}-name-note` : undefined}
-        />
-      </Field>
-      <dl className="flex flex-col gap-3 border-t pt-4">
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-sm font-medium text-fg">{t.profile.email}</dt>
-          <dd className="text-sm break-all text-fg">{user.email}</dd>
-          <dd className="text-xs text-muted">{t.profile.emailHint}</dd>
+    <form onSubmit={submit} noValidate className={settingsCard}>
+      <div className={settingsCardBody}>
+        {problem ? (
+          <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
+            {problem}
+          </Notice>
+        ) : null}
+        {saved && !dirty ? (
+          <Notice tone="success" icon={<Check aria-hidden />}>
+            {t.profile.saved}
+          </Notice>
+        ) : null}
+        <div className="max-w-md">
+          <Field id={`${id}-name`} label={t.profile.name} error={nameError} required>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={120}
+              autoComplete="name"
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? `${id}-name-note` : undefined}
+            />
+          </Field>
         </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-sm font-medium text-fg">{t.profile.role}</dt>
+      </div>
+      <dl className={factList}>
+        <div className={factRow}>
+          <dt className={factLabel}>{t.profile.email}</dt>
+          <dd className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm break-all text-fg">{user.email}</span>
+            <span className="text-xs text-muted">{t.profile.emailHint}</span>
+          </dd>
+        </div>
+        <div className={factRow}>
+          <dt className={factLabel}>{t.profile.role}</dt>
           <dd className="text-sm text-fg">{user.isAdmin ? t.team.roleAdmin : t.team.roleMember}</dd>
         </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-sm font-medium text-fg">{t.profile.group}</dt>
-          <dd className="text-sm text-fg">{groupName ?? t.team.noGroup}</dd>
+        <div className={factRow}>
+          <dt className={factLabel}>{t.profile.group}</dt>
+          <dd className={groupName ? "text-sm text-fg" : "text-sm text-muted"}>{groupName ?? t.team.noGroup}</dd>
         </div>
       </dl>
-      <div className="flex justify-end">
+      <div className={settingsCardFooter}>
         <Button type="submit" variant="primary" loading={update.isPending} disabled={!dirty}>
           {t.common.save}
         </Button>
@@ -82,16 +90,15 @@ function ProfileForm({ ws, session, groupName }: { ws: string; session: Session;
 /** Ayarlar › Profil: kullanıcının kendi adı ve yetkilerinin özeti. */
 export function ProfileScreen({ ws }: { ws: string }) {
   const { t } = useI18n();
-  const headingId = useId();
-  const rightsId = useId();
   const session = useSession(ws);
   const groups = useGroups(ws);
 
   if (session.isPending || groups.isPending) {
     return (
-      <div aria-busy className="flex flex-col gap-3 p-4">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-40 w-full max-w-xl" />
+      <div aria-busy className="flex flex-col gap-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     );
   }
@@ -119,25 +126,16 @@ export function ProfileScreen({ ws }: { ws: string }) {
 
   const { user } = session.data;
   return (
-    <div className="flex flex-col gap-8 p-4">
-      <section aria-labelledby={headingId} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-base font-semibold text-fg">
-            {t.profile.title}
-          </h2>
-          <p className="text-sm text-muted">{t.profile.body}</p>
-        </div>
+    <div className={settingsPage}>
+      <SettingsSection title={t.profile.title} description={t.profile.body}>
         <ProfileForm ws={ws} session={session.data} groupName={groups.data.find((group) => group.id === user.groupId)?.name ?? null} />
-      </section>
-      <section aria-labelledby={rightsId} className="flex max-w-xl flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 id={rightsId} className="text-base font-semibold text-fg">
-            {t.profile.rightsTitle}
-          </h2>
-          <p className="text-sm text-muted">{user.isAdmin ? t.team.adminRights : t.profile.rightsBody}</p>
-        </div>
+      </SettingsSection>
+      <SettingsSection title={t.profile.securityTitle} description={t.profile.securityBody}>
+        <SecurityCard />
+      </SettingsSection>
+      <SettingsSection title={t.profile.rightsTitle} description={user.isAdmin ? t.team.adminRights : t.profile.rightsBody}>
         {user.isAdmin ? null : <RightsSummary value={session.data.rights} />}
-      </section>
+      </SettingsSection>
     </div>
   );
 }

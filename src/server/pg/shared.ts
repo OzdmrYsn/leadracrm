@@ -24,7 +24,7 @@ import type { Ctx } from "./ctx";
 
 export async function loadPipelines(ctx: Ctx): Promise<Pipeline[]> {
   return ctx.sql<Pipeline[]>`
-    select p.id, p.name, p.is_main, p.incoming_enabled,
+    select p.id, p.name, p.is_main, p.incoming_enabled, p.card_fields,
       coalesce((
         select jsonb_agg(jsonb_build_object('id', s.id, 'pipelineId', s.pipeline_id, 'name', s.name, 'kind', s.kind, 'color', s.color, 'sort', s.sort)
                          order by s.sort, s.created_at)
@@ -74,6 +74,12 @@ type SummaryRow = {
   responsibleId: Id | null;
   responsibleName: string | null;
   tags: TagRow[];
+  createdAt: string;
+  phone: string | null;
+  email: string | null;
+  sourceName: string | null;
+  custom: CustomValues;
+  contactCustom: CustomValues;
 };
 
 /** Süzgeci SQL koşuluna çevirir. Geçersiz kimlik hiçbir kayıtla eşleşmez. */
@@ -91,7 +97,12 @@ export function leadFilter(ctx: Ctx, filter: LeadFilter): Fragment {
   else if (filter.responsible) parts.push(isUuid(filter.responsible) ? sql`and l.responsible_user_id = ${filter.responsible}` : none);
   if (filter.tagIds?.length) {
     const ids = filter.tagIds.filter(isUuid);
-    parts.push(ids.length ? sql`and exists (select 1 from taggings tg where tg.lead_id = l.id and tg.tag_id in ${sql(ids)})` : none);
+    const unique = [...new Set(ids)];
+    // "Hepsi": seçili etiketlerin tamamını taşıyan lead'ler; varsayılan "herhangi biri".
+    if (!unique.length) parts.push(none);
+    else if (filter.tagMode === "all" && unique.length > 1)
+      parts.push(sql`and (select count(distinct tg.tag_id) from taggings tg where tg.lead_id = l.id and tg.tag_id in ${sql(unique)}) = ${unique.length}`);
+    else parts.push(sql`and exists (select 1 from taggings tg where tg.lead_id = l.id and tg.tag_id in ${sql(unique)})`);
   }
   if (filter.noTask) parts.push(sql`and l.closest_task_at is null`);
   if (filter.unread) parts.push(sql`and coalesce(cv.unread_count, 0) > 0`);
@@ -119,7 +130,12 @@ export async function leadSummaries(ctx: Ctx, where: Fragment, deleted = false):
       ru.id as responsible_id, ru.full_name as responsible_name,
       coalesce((
         select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'color', t.color) order by t.name)
-        from taggings tg join tags t on t.id = tg.tag_id where tg.lead_id = l.id), '[]'::jsonb) as tags
+        from taggings tg join tags t on t.id = tg.tag_id where tg.lead_id = l.id), '[]'::jsonb) as tags,
+      l.created_at, l.custom, coalesce(ct.custom, '{}'::jsonb) as contact_custom, src.name as source_name,
+      -- Telefon yoksa WhatsApp numarası telefon sayılır.
+      (select h.value from contact_handles h where h.contact_id = ct.id and h.kind in ('phone', 'whatsapp')
+        order by h.kind = 'phone' desc, h.created_at, h.id limit 1) as phone,
+      (select h.value from contact_handles h where h.contact_id = ct.id and h.kind = 'email' order by h.created_at, h.id limit 1) as email
     from leads l
     join stages st on st.id = l.stage_id
     left join lead_contacts lc on lc.lead_id = l.id and lc.is_main
@@ -130,6 +146,7 @@ export async function leadSummaries(ctx: Ctx, where: Fragment, deleted = false):
       select c.last_message_preview, c.unread_count from conversations c
       where c.lead_id = l.id order by c.last_message_at desc nulls last limit 1) cv on true
     left join profiles ru on ru.id = l.responsible_user_id
+    left join sources src on src.id = l.source_id
     where l.workspace_id = ${ws.id} and l.deleted_at is ${deleted ? sql`not null` : sql`null`} ${where}
     order by l.updated_at desc, l.id`;
   return rows.map((row) => ({
@@ -147,6 +164,12 @@ export async function leadSummaries(ctx: Ctx, where: Fragment, deleted = false):
     tags: row.tags.map(toTag),
     responsible: row.responsibleId ? { id: row.responsibleId, name: row.responsibleName ?? "" } : null,
     updatedAt: row.updatedAt,
+    createdAt: row.createdAt,
+    phone: row.phone,
+    email: row.email,
+    sourceName: row.sourceName,
+    custom: row.custom ?? {},
+    contactCustom: row.contactCustom ?? {},
   }));
 }
 
@@ -261,12 +284,16 @@ export async function messages(ctx: Ctx, where: Fragment): Promise<Message[]> {
   const rows = await sql<Message[]>`
     select m.id, m.conversation_id, m.direction, m.sender_kind,
       case when m.sender_kind = 'contact' then ct.name else p.full_name end as sender_name,
-      coalesce(m.body, '') as body, m.status, m.error_code, m.client_token, m.created_at
+      coalesce(m.body, '') as body, m.status, m.error_code, m.client_token, m.created_at,
+      case when f.id is null then null else json_build_object(
+        'id', f.id, 'name', f.name, 'mime', coalesce(f.mime, 'application/octet-stream'), 'size', f.size_bytes,
+        'kind', case when m.type = 'picture' then 'picture' else 'file' end) end as file
     from messages m
     join conversations c on c.id = m.conversation_id
     join contacts ct on ct.id = c.contact_id
     left join profiles p on p.id = m.sender_user_id
+    left join files f on f.id = m.file_id and f.workspace_id = m.workspace_id
     where m.workspace_id = ${ws.id} ${where}
     order by m.created_at, m.id`;
-  return rows.map((row) => ({ ...row }));
+  return rows.map((row) => ({ ...row, file: row.file ? { ...row.file, size: Number(row.file.size) } : null }));
 }

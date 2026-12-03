@@ -4,6 +4,8 @@ export class DataError extends Error {
     public status: number,
     public code: string,
     detail?: string,
+    /** Alan başına sorun (ör. {"email": "email"}); yanıtta istemciye gider ki doğru kutunun altında gösterilsin. */
+    public fields?: Record<string, string>,
   ) {
     super(detail ?? code);
   }

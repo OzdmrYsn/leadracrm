@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, FlaskConical, Info, TriangleAlert } from "lucide-react";
+import { SettingsSection, settingsCard, settingsCardBody, settingsCardFooter, settingsEmpty, settingsPage } from "@/components/app/settings-frame";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
@@ -48,71 +49,79 @@ function SubscribeForm({ ws, billing, workspace }: { ws: string; billing: Billin
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
-      {problem ? (
-        <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
-          {problem}
-        </Notice>
-      ) : null}
-      <Field id={`${id}-seats`} label={b.seats} hint={fill(b.seatsHint, { count: subscription.seatsUsed })} error={seatError} required>
-        <Input
-          id={`${id}-seats`}
-          inputMode="numeric"
-          value={seats}
-          onChange={(event) => setSeats(event.target.value)}
-          maxLength={3}
-          className="max-w-32"
-          aria-invalid={seatError ? true : undefined}
-          aria-describedby={`${id}-seats-note`}
-        />
-      </Field>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="pb-1 text-sm font-medium text-fg">{b.period}</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(["month", "year"] as const).map((option) => (
-            <label
-              key={option}
-              className={cn(
-                "relative flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
-                period === option ? "border-accent bg-accent-soft" : "border-border-input bg-bg hover:bg-surface",
-              )}
-            >
-              {/* Seçim düğmesi kartın tamamını kaplar (dokunma hedefi kart kadardır); görünen işaret yanındaki dairedir. */}
-              <input
-                type="radio"
-                name={`${id}-period`}
-                value={option}
-                checked={period === option}
-                onChange={() => setPeriod(option)}
-                className="absolute inset-0 size-full cursor-pointer opacity-0"
-              />
-              <span aria-hidden className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-pill border-2", period === option ? "border-accent" : "border-border-input")}>
-                {period === option ? <span className="size-2 rounded-pill bg-accent" /> : null}
-              </span>
-              <span className="flex flex-col gap-0.5">
-                <span className="text-sm font-semibold text-fg">{b.periods[option]}</span>
-                <span className="text-xs text-muted">{option === "year" ? fill(b.yearNote, { months: 12 - price.yearMonths }) : b.monthNote}</span>
-              </span>
-            </label>
-          ))}
+    <form onSubmit={submit} noValidate className={settingsCard}>
+      <div className={cn(settingsCardBody, "gap-5")}>
+        {problem ? (
+          <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
+            {problem}
+          </Notice>
+        ) : null}
+        <Field id={`${id}-seats`} label={b.seats} hint={fill(b.seatsHint, { count: subscription.seatsUsed })} error={seatError} required>
+          <Input
+            id={`${id}-seats`}
+            inputMode="numeric"
+            value={seats}
+            onChange={(event) => setSeats(event.target.value)}
+            maxLength={3}
+            className="max-w-32 tabular-nums"
+            aria-invalid={seatError ? true : undefined}
+            aria-describedby={`${id}-seats-note`}
+          />
+        </Field>
+        <fieldset className="min-w-0">
+          <legend className="mb-1.5 text-sm font-medium text-fg">{b.period}</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(["month", "year"] as const).map((option) => {
+              const selected = period === option;
+              return (
+                <label
+                  key={option}
+                  className={cn(
+                    "relative flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
+                    selected ? "border-accent bg-accent-soft/40" : "border-border-strong bg-bg hover:bg-surface",
+                  )}
+                >
+                  {/* Seçim düğmesi kartın tamamını kaplar (dokunma hedefi kart kadardır); görünen işaret yanındaki dairedir. */}
+                  <input
+                    type="radio"
+                    name={`${id}-period`}
+                    value={option}
+                    checked={selected}
+                    onChange={() => setPeriod(option)}
+                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  />
+                  <span
+                    aria-hidden
+                    className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-pill border bg-bg", selected ? "border-accent" : "border-border-input")}
+                  >
+                    {selected ? <span className="size-2 rounded-pill bg-accent" /> : null}
+                  </span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-sm font-medium text-fg">{b.periods[option]}</span>
+                    <span className="text-xs text-muted">{option === "year" ? fill(b.yearNote, { months: 12 - price.yearMonths }) : b.monthNote}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="flex flex-col gap-1 rounded-lg bg-surface px-4 py-3.5">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <span className="text-sm text-muted tabular-nums">{fill(b.perSeat, { price: money(price.seatMonthlyMinor) })}</span>
+            <span className="text-xl font-semibold text-fg tabular-nums">
+              {count !== null ? fill(period === "year" ? b.totalYear : b.totalMonth, { total: money(periodTotal(price, count, period)) }) : "—"}
+            </span>
+          </p>
+          {price.provisional ? <p className="text-xs text-warning">{b.provisional}</p> : null}
         </div>
-      </fieldset>
-      <div className="flex flex-col gap-1 rounded-md border bg-surface px-4 py-3">
-        <p className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-sm text-muted">{fill(b.perSeat, { price: money(price.seatMonthlyMinor) })}</span>
-          <span className="font-display text-xl text-fg tabular-nums">
-            {count !== null ? fill(period === "year" ? b.totalYear : b.totalMonth, { total: money(periodTotal(price, count, period)) }) : "—"}
-          </span>
-        </p>
-        {price.provisional ? <p className="text-xs text-warning">{b.provisional}</p> : null}
+        {!billing.canPay ? <Notice tone="info">{b.noProvider}</Notice> : null}
+        {billing.sandbox ? (
+          <Notice tone="warning" icon={<FlaskConical aria-hidden />}>
+            {b.sandbox}
+          </Notice>
+        ) : null}
       </div>
-      {!billing.canPay ? <Notice tone="info">{b.noProvider}</Notice> : null}
-      {billing.sandbox ? (
-        <Notice tone="warning" icon={<FlaskConical aria-hidden />}>
-          {b.sandbox}
-        </Notice>
-      ) : null}
-      <div className="flex justify-end">
+      <div className={settingsCardFooter}>
         <Button type="submit" variant="primary" loading={checkout.isPending} disabled={!billing.canPay}>
           {b.goToPayment}
         </Button>
@@ -152,55 +161,56 @@ function ManageForm({ ws, billing, workspace, onFlash }: { ws: string; billing: 
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {problem ? (
         <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
           {problem}
         </Notice>
       ) : null}
       {subscription.state === "active" ? (
-        <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-3">
-          <Field id={`${id}-seats`} label={b.seats} hint={fill(b.seatsHint, { count: subscription.seatsUsed })} error={seatError} required>
-            <Input
-              id={`${id}-seats`}
-              inputMode="numeric"
-              value={seats}
-              onChange={(event) => setSeats(event.target.value)}
-              maxLength={3}
-              className="max-w-32"
-              aria-invalid={seatError ? true : undefined}
-              aria-describedby={`${id}-seats-note`}
-            />
-          </Field>
-          <Button type="submit" loading={change.isPending} disabled={count === subscription.seats} className="mb-6">
-            {b.updateSeats}
-          </Button>
+        <form onSubmit={submit} noValidate className={settingsCard}>
+          <div className={settingsCardBody}>
+            <Field id={`${id}-seats`} label={b.seats} hint={fill(b.seatsHint, { count: subscription.seatsUsed })} error={seatError} required>
+              <Input
+                id={`${id}-seats`}
+                inputMode="numeric"
+                value={seats}
+                onChange={(event) => setSeats(event.target.value)}
+                maxLength={3}
+                className="max-w-32 tabular-nums"
+                aria-invalid={seatError ? true : undefined}
+                aria-describedby={`${id}-seats-note`}
+              />
+            </Field>
+          </div>
+          <div className={settingsCardFooter}>
+            <Button type="submit" variant="primary" loading={change.isPending} disabled={count === subscription.seats}>
+              {b.updateSeats}
+            </Button>
+          </div>
         </form>
       ) : null}
-      <div className="flex flex-col gap-2 border-t pt-4">
+      <div className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         {subscription.cancelAtPeriodEnd ? (
           <>
             <p className="text-sm text-fg">{fill(b.canceledUntil, { date: end })}</p>
-            <div>
-              <Button
-                loading={resume.isPending}
-                onClick={() => {
-                  onFlash(null);
-                  resume.mutateAsync(undefined).then(() => onFlash(b.resumed), fail);
-                }}
-              >
-                {b.resume}
-              </Button>
-            </div>
+            <Button
+              className="self-start sm:self-auto"
+              loading={resume.isPending}
+              onClick={() => {
+                onFlash(null);
+                resume.mutateAsync(undefined).then(() => onFlash(b.resumed), fail);
+              }}
+            >
+              {b.resume}
+            </Button>
           </>
         ) : (
           <>
-            <p className="text-sm text-muted">{b.cancelNote}</p>
-            <div>
-              <Button ref={cancelButton} variant="ghost" onClick={() => setConfirming(true)}>
-                {b.cancel}
-              </Button>
-            </div>
+            <p className="text-sm text-pretty text-muted">{b.cancelNote}</p>
+            <Button ref={cancelButton} className="self-start sm:self-auto" onClick={() => setConfirming(true)}>
+              {b.cancel}
+            </Button>
           </>
         )}
       </div>
@@ -245,8 +255,6 @@ function ManageForm({ ws, billing, workspace, onFlash }: { ws: string; billing: 
 export function BillingScreen({ ws }: { ws: string }) {
   const { t } = useI18n();
   const b = t.billing;
-  const headingId = useId();
-  const invoicesId = useId();
   const session = useSession(ws);
   const isAdmin = session.data?.user.isAdmin ?? false;
   const billing = useBilling(ws, isAdmin);
@@ -262,9 +270,11 @@ export function BillingScreen({ ws }: { ws: string }) {
 
   if (session.isPending || (isAdmin && billing.isPending)) {
     return (
-      <div aria-busy className="flex flex-col gap-3 p-4">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-40 w-full max-w-xl" />
+      <div aria-busy className="flex flex-col gap-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-72 w-full rounded-xl" />
       </div>
     );
   }
@@ -297,15 +307,11 @@ export function BillingScreen({ ws }: { ws: string }) {
     canceled: b.detail.canceled,
   };
 
+  const seatShare = subscription.seats > 0 ? Math.min(100, Math.round((subscription.seatsUsed / subscription.seats) * 100)) : 0;
+
   return (
-    <div className="flex flex-col gap-8 p-4">
-      <section aria-labelledby={headingId} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-base font-semibold text-fg">
-            {b.title}
-          </h2>
-          <p className="text-sm text-muted">{b.body}</p>
-        </div>
+    <div className={settingsPage}>
+      <SettingsSection title={b.title} description={b.body}>
         {notice === "success" ? (
           <Notice tone="success" icon={<Check aria-hidden />}>
             {b.paid}
@@ -316,23 +322,27 @@ export function BillingScreen({ ws }: { ws: string }) {
           </Notice>
         ) : null}
         {flash ? (
-          <div role="status" className="max-w-xl">
+          <div role="status">
             <Notice tone="success" icon={<Check aria-hidden />}>
               {flash}
             </Notice>
           </div>
         ) : null}
-        <div className="flex max-w-xl flex-wrap items-start justify-between gap-4 rounded-lg border px-4 py-3.5">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <p>
-              <Badge tone={TONE[subscription.state]}>{b.states[subscription.state]}</Badge>
-            </p>
-            <p className="text-sm text-fg">{detail[subscription.state]}</p>
+        {/* Özet: durum ve sonraki adım solda, koltuk kullanımı sağda (ince çubuk yalnız süstür; sayı yazılıdır). */}
+        <div className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:p-5">
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <Badge tone={TONE[subscription.state]}>{b.states[subscription.state]}</Badge>
+            <p className="text-sm text-pretty text-fg">{detail[subscription.state]}</p>
           </div>
-          <p className="flex flex-col text-right">
-            <span className="text-xs text-muted">{b.seatsUsedLabel}</span>
-            <span className="font-display text-lg text-fg tabular-nums">{fill(b.seatsUsed, { used: subscription.seatsUsed, seats: subscription.seats })}</span>
-          </p>
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-44">
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="text-xs text-muted">{b.seatsUsedLabel}</span>
+              <span className="text-base font-semibold text-fg tabular-nums">{fill(b.seatsUsed, { used: subscription.seatsUsed, seats: subscription.seats })}</span>
+            </p>
+            <span aria-hidden className="block h-1.5 overflow-hidden rounded-pill bg-surface-strong">
+              <span className="block h-full rounded-pill bg-accent" style={{ width: `${seatShare}%` }} />
+            </span>
+          </div>
         </div>
         {!isAdmin || !billing.data ? (
           <Notice tone="info">{b.adminOnly}</Notice>
@@ -341,41 +351,46 @@ export function BillingScreen({ ws }: { ws: string }) {
         ) : (
           <SubscribeForm ws={ws} billing={billing.data} workspace={workspace} />
         )}
-        <ul className="flex max-w-xl flex-col gap-1.5 border-t pt-4 text-sm text-muted">
+        <ul className="flex flex-col gap-2 pt-1 text-sm text-muted">
           {b.promises.map((promise) => (
-            <li key={promise} className="flex items-start gap-2">
-              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
+            <li key={promise} className="flex items-start gap-2.5">
+              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
               {promise}
             </li>
           ))}
         </ul>
-      </section>
+      </SettingsSection>
 
       {isAdmin && billing.data ? (
-        <section aria-labelledby={invoicesId} className="flex flex-col gap-3">
-          <h2 id={invoicesId} className="text-base font-semibold text-fg">
-            {b.invoices}
-          </h2>
+        <SettingsSection title={b.invoices}>
           {billing.data.invoices.length === 0 ? (
-            <p className="max-w-xl rounded-lg border border-dashed border-border-input px-4 py-5 text-sm text-muted">{b.noInvoices}</p>
+            <p className={settingsEmpty}>{b.noInvoices}</p>
           ) : (
-            <div className="max-w-2xl overflow-x-auto rounded-lg border">
-              <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto rounded-xl border">
+              <table className="w-full min-w-md border-collapse text-left text-sm">
                 <thead className="bg-surface text-xs text-muted">
-                  <tr>
-                    <th scope="col" className="px-3 py-2 font-medium">{b.colDate}</th>
-                    <th scope="col" className="px-3 py-2 font-medium">{b.colDetail}</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">{b.colAmount}</th>
-                    <th scope="col" className="px-3 py-2 font-medium">{b.colStatus}</th>
+                  <tr className="border-b">
+                    <th scope="col" className="h-9 px-4 font-medium">
+                      {b.colDate}
+                    </th>
+                    <th scope="col" className="h-9 px-3 font-medium">
+                      {b.colDetail}
+                    </th>
+                    <th scope="col" className="h-9 px-3 text-right font-medium">
+                      {b.colAmount}
+                    </th>
+                    <th scope="col" className="h-9 px-4 font-medium">
+                      {b.colStatus}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {billing.data.invoices.map((invoice) => (
-                    <tr key={invoice.id}>
-                      <td className="px-3 py-2 text-fg">{date(invoice.createdAt)}</td>
-                      <td className="px-3 py-2 text-muted">{fill(b.invoiceDetail, { seats: invoice.seats, period: b.periods[invoice.period] })}</td>
-                      <td className="px-3 py-2 text-right font-medium text-fg tabular-nums">{formatMoney(invoice.amountMinor, invoice.currency, workspace.locale)}</td>
-                      <td className="px-3 py-2">
+                    <tr key={invoice.id} className="transition-colors hover:bg-surface">
+                      <td className="h-11 px-4 whitespace-nowrap text-fg tabular-nums">{date(invoice.createdAt)}</td>
+                      <td className="h-11 px-3 text-muted">{fill(b.invoiceDetail, { seats: invoice.seats, period: b.periods[invoice.period] })}</td>
+                      <td className="h-11 px-3 text-right font-medium whitespace-nowrap text-fg tabular-nums">{formatMoney(invoice.amountMinor, invoice.currency, workspace.locale)}</td>
+                      <td className="h-11 px-4">
                         <Badge tone={invoice.status === "paid" ? "success" : "danger"}>{b.invoiceStatus[invoice.status]}</Badge>
                       </td>
                     </tr>
@@ -384,7 +399,7 @@ export function BillingScreen({ ws }: { ws: string }) {
               </table>
             </div>
           )}
-        </section>
+        </SettingsSection>
       ) : null}
     </div>
   );

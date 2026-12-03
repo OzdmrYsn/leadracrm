@@ -104,7 +104,7 @@ export function IncomingPanel({
             description={t.incoming.declineBody}
             closeLabel={t.common.close}
             trigger={
-              <Button variant="ghost" disabled={busy} className="text-danger">
+              <Button variant="ghost" tone="danger" disabled={busy}>
                 {t.incoming.decline}
               </Button>
             }

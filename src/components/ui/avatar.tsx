@@ -1,9 +1,10 @@
 import { cn } from "./cn";
 
-type Size = "sm" | "md" | "lg";
+type Size = "xs" | "sm" | "md" | "lg";
 
 const sizes: Record<Size, string> = {
-  sm: "size-6 text-xs",
+  xs: "size-4 text-2xs leading-none",
+  sm: "size-6 text-2xs",
   md: "size-8 text-xs",
   lg: "size-10 text-sm",
 };
@@ -20,10 +21,10 @@ export function initials(name: string, locale?: string): string {
     .toLocaleUpperCase(locale);
 }
 
-// Her ada hep aynı zemin rengi düşer; liste ve panoda kişiler renkten de ayırt edilir.
-const tints = ["bg-stage-1", "bg-stage-2", "bg-stage-3", "bg-stage-4", "bg-stage-5", "bg-stage-6", "bg-stage-7"];
+// Her ada hep aynı renk düşer; liste ve panoda kişiler renkten de ayırt edilir. Zemin açık ton, harfler aynı rengin koyusu.
+const tints = [1, 2, 3, 4, 5, 6, 7];
 
-function tintOf(name: string): string {
+function tintOf(name: string): number {
   let sum = 0;
   for (const char of name) sum = (sum * 31 + (char.codePointAt(0) ?? 0)) % 9973;
   return tints[sum % tints.length];
@@ -49,13 +50,16 @@ export function Avatar({
       aria-label={decorative ? undefined : name}
       aria-hidden={decorative || undefined}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-pill font-semibold text-fg select-none",
-        tintOf(name),
+        "inline-flex shrink-0 items-center justify-center rounded-pill font-semibold tracking-tight text-fg ring-1 ring-fg/5 select-none ring-inset",
         sizes[size],
         className,
       )}
+      style={{
+        background: `var(--stage-${tintOf(name)})`,
+        color: `color-mix(in oklab, var(--stage-strong-${tintOf(name)}) 50%, var(--text))`,
+      }}
     >
-      {initials(name, locale) || "?"}
+      {(size === "xs" ? initials(name, locale).slice(0, 1) : initials(name, locale)) || "?"}
     </span>
   );
 }

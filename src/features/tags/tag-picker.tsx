@@ -77,17 +77,18 @@ export function TagPicker({
         maxLength={60}
         aria-describedby={error ? `${id}-error` : undefined}
         aria-invalid={error ? true : undefined}
+        className="h-8"
       />
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs text-danger">
+        <p id={`${id}-error`} role="alert" className="px-1 text-xs text-danger">
           {error}
         </p>
       ) : null}
       {visible.length > 0 ? (
-        <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+        <ul className="-mx-1.5 -my-1 flex max-h-56 flex-col gap-px overflow-y-auto">
           {visible.map((tag) => (
             <li key={tag.id}>
-              <label className="flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 hover:bg-surface">
+              <label className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-sm px-1.5 py-1 transition-colors hover:bg-surface-strong">
                 <Checkbox checked={selectedIds.includes(tag.id)} onCheckedChange={() => toggle(tag.id)} />
                 <Tag color={tag.color}>{tag.name}</Tag>
               </label>
@@ -95,12 +96,14 @@ export function TagPicker({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">{needle ? t.tags.none : t.filter.noTags}</p>
+        <p className="px-1.5 py-1.5 text-sm text-muted">{needle ? t.tags.none : t.filter.noTags}</p>
       )}
       {canCreate ? (
-        <div className="flex flex-col gap-2 border-t pt-3">
-          <ColorSwatches value={color} onValueChange={setColor} label={t.tags.color} names={t.colors} noneLabel={t.colors.none} />
-          <Button size="sm" icon={<Plus aria-hidden />} loading={createTag.isPending} onClick={() => void create()}>
+        <div className="-mx-3 flex flex-col gap-2.5 border-t px-3 pt-3">
+          <span className="contents [&_[role=radiogroup]]:gap-1 [&_[role=radio]]:border-fg/10">
+            <ColorSwatches value={color} onValueChange={setColor} label={t.tags.color} names={t.colors} noneLabel={t.colors.none} />
+          </span>
+          <Button size="sm" icon={<Plus aria-hidden />} loading={createTag.isPending} onClick={() => void create()} className="w-full">
             <span className="truncate">{fill(t.tags.create, { name: query.trim() })}</span>
           </Button>
         </div>

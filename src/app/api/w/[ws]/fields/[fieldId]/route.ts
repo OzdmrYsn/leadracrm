@@ -5,6 +5,7 @@ import { handle, readBody } from "@/server/http";
 const schema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   options: z.array(z.string().trim().max(255)).max(100).optional(),
+  requiredStageIds: z.array(z.string().min(1).max(64)).max(50).optional(),
 });
 
 export async function PATCH(request: Request, ctx: RouteContext<"/api/w/[ws]/fields/[fieldId]">) {

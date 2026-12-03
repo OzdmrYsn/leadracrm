@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState, type FormEvent } from "react";
 import { Check, TriangleAlert } from "lucide-react";
+import { factLabel, factList, factRow, SettingsSection, settingsCard, settingsCardBody, settingsCardFooter, settingsPage } from "@/components/app/settings-frame";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -92,63 +93,72 @@ function WorkspaceForm({ ws, workspace, canEdit }: { ws: string; workspace: Work
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
-      {!canEdit ? <Notice tone="info">{t.workspaceSettings.adminOnly}</Notice> : null}
-      {problem ? (
-        <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
-          {problem}
-        </Notice>
-      ) : null}
-      {saved && !dirty ? (
-        <Notice tone="success" icon={<Check aria-hidden />}>
-          {t.workspaceSettings.saved}
-        </Notice>
-      ) : null}
+    <form onSubmit={submit} noValidate className={settingsCard}>
+      <div className={settingsCardBody}>
+        {!canEdit ? <Notice tone="info">{t.workspaceSettings.adminOnly}</Notice> : null}
+        {problem ? (
+          <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
+            {problem}
+          </Notice>
+        ) : null}
+        {saved && !dirty ? (
+          <Notice tone="success" icon={<Check aria-hidden />}>
+            {t.workspaceSettings.saved}
+          </Notice>
+        ) : null}
 
-      <Field id={`${id}-name`} label={t.workspaceSettings.name} error={nameError} required>
-        <Input
-          id={`${id}-name`}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={120}
-          disabled={!canEdit}
-          aria-invalid={nameError ? true : undefined}
-          aria-describedby={nameError ? `${id}-name-note` : undefined}
-          autoComplete="organization"
-        />
-      </Field>
-      <Field id={`${id}-currency`} label={t.workspaceSettings.currency} hint={t.workspaceSettings.currencyHint}>
-        <Select id={`${id}-currency`} value={currency} onValueChange={setCurrency} options={currencies} disabled={!canEdit} aria-describedby={`${id}-currency-note`} />
-      </Field>
-      <Field id={`${id}-timezone`} label={t.workspaceSettings.timezone} hint={t.workspaceSettings.timezoneHint}>
-        <Select id={`${id}-timezone`} value={timezone} onValueChange={setTimezone} options={zones} disabled={!canEdit} aria-describedby={`${id}-timezone-note`} />
-      </Field>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id={`${id}-time-format`} label={t.workspaceSettings.timeFormat}>
-          <Select id={`${id}-time-format`} value={timeFormat} onValueChange={(value) => setTimeFormat(value as TimeFormat)} options={timeFormats} disabled={!canEdit} />
-        </Field>
-        <Field id={`${id}-date-format`} label={t.workspaceSettings.dateFormat}>
-          <Select id={`${id}-date-format`} value={dateFormat} onValueChange={(value) => setDateFormat(value as DateFormat)} options={dateFormats} disabled={!canEdit} />
-        </Field>
-      </div>
-      <p className="-mt-2 text-xs text-muted">{t.workspaceSettings.formatHint}</p>
-
-      <dl className="flex flex-col gap-3 border-t pt-4">
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-sm font-medium text-fg">{t.workspaceSettings.language}</dt>
-          <dd className="text-sm text-fg">{t.workspaceSettings.languageValue}</dd>
-          <dd className="text-xs text-muted">{t.workspaceSettings.languageHint}</dd>
+        <div className="flex max-w-xl flex-col gap-4">
+          <Field id={`${id}-name`} label={t.workspaceSettings.name} error={nameError} required>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={120}
+              disabled={!canEdit}
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? `${id}-name-note` : undefined}
+              autoComplete="organization"
+            />
+          </Field>
+          <Field id={`${id}-currency`} label={t.workspaceSettings.currency} hint={t.workspaceSettings.currencyHint}>
+            <Select id={`${id}-currency`} value={currency} onValueChange={setCurrency} options={currencies} disabled={!canEdit} aria-describedby={`${id}-currency-note`} />
+          </Field>
+          <Field id={`${id}-timezone`} label={t.workspaceSettings.timezone} hint={t.workspaceSettings.timezoneHint}>
+            <Select id={`${id}-timezone`} value={timezone} onValueChange={setTimezone} options={zones} disabled={!canEdit} aria-describedby={`${id}-timezone-note`} />
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id={`${id}-time-format`} label={t.workspaceSettings.timeFormat}>
+                <Select id={`${id}-time-format`} value={timeFormat} onValueChange={(value) => setTimeFormat(value as TimeFormat)} options={timeFormats} disabled={!canEdit} />
+              </Field>
+              <Field id={`${id}-date-format`} label={t.workspaceSettings.dateFormat}>
+                <Select id={`${id}-date-format`} value={dateFormat} onValueChange={(value) => setDateFormat(value as DateFormat)} options={dateFormats} disabled={!canEdit} />
+              </Field>
+            </div>
+            <p className="text-xs text-muted">{t.workspaceSettings.formatHint}</p>
+          </div>
         </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-sm font-medium text-fg">{t.workspaceSettings.address}</dt>
-          <dd className="font-mono text-sm break-all text-fg">/w/{workspace.slug}</dd>
-          <dd className="text-xs text-muted">{t.workspaceSettings.addressHint}</dd>
+      </div>
+
+      <dl className={factList}>
+        <div className={factRow}>
+          <dt className={factLabel}>{t.workspaceSettings.language}</dt>
+          <dd className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm text-fg">{t.workspaceSettings.languageValue}</span>
+            <span className="text-xs text-muted">{t.workspaceSettings.languageHint}</span>
+          </dd>
+        </div>
+        <div className={factRow}>
+          <dt className={factLabel}>{t.workspaceSettings.address}</dt>
+          <dd className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-mono text-sm break-all text-fg">/w/{workspace.slug}</span>
+            <span className="text-xs text-muted">{t.workspaceSettings.addressHint}</span>
+          </dd>
         </div>
       </dl>
 
       {canEdit ? (
-        <div className="flex justify-end">
+        <div className={settingsCardFooter}>
           <Button type="submit" variant="primary" loading={update.isPending} disabled={!dirty}>
             {t.common.save}
           </Button>
@@ -161,7 +171,6 @@ function WorkspaceForm({ ws, workspace, canEdit }: { ws: string; workspace: Work
 /** Ayarlar › Çalışma alanı: ad, para birimi, saat dilimi. */
 export function WorkspaceScreen({ ws }: { ws: string }) {
   const { t } = useI18n();
-  const headingId = useId();
   const session = useSession(ws);
   const createReason = useCreateLossReason(ws);
   const updateReason = useUpdateLossReason(ws);
@@ -172,9 +181,10 @@ export function WorkspaceScreen({ ws }: { ws: string }) {
 
   if (session.isPending) {
     return (
-      <div aria-busy className="flex flex-col gap-3 p-4">
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="h-40 w-full max-w-xl" />
+      <div aria-busy className="flex flex-col gap-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-96 w-full rounded-xl" />
       </div>
     );
   }
@@ -195,16 +205,10 @@ export function WorkspaceScreen({ ws }: { ws: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-8 p-4">
-      <section aria-labelledby={headingId} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id={headingId} className="text-base font-semibold text-fg">
-            {t.workspaceSettings.title}
-          </h2>
-          <p className="text-sm text-muted">{t.workspaceSettings.body}</p>
-        </div>
+    <div className={settingsPage}>
+      <SettingsSection title={t.workspaceSettings.title} description={t.workspaceSettings.body}>
         <WorkspaceForm ws={ws} workspace={session.data.workspace} canEdit={session.data.user.isAdmin} />
-      </section>
+      </SettingsSection>
       <NameList
         labels={t.lossReasons}
         items={session.data.lossReasons}

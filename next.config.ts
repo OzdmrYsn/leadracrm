@@ -11,6 +11,21 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Uygulamanın sayfaları başka bir sitenin çerçevesinde (iframe) açılamaz: tıklama tuzağına karşı. İstisnalar müşterinin
+  // sitesindeki çerçevede çalışmak için vardır: site sohbet penceresi (/widget/<kimlik>) ve web formu (/f/<kimlik>).
+  // Yalnız üretimde uygulanır: editörlerin önizleme panelleri geliştirme sunucusunu çerçeve içinde açar.
+  async headers() {
+    if (process.env.NODE_ENV !== "production") return [];
+    return [
+      {
+        source: "/:path((?!widget/[A-Za-z0-9_-]+$|f/[A-Za-z0-9_-]+$).*)",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       { source: "/w/:ws", destination: "/w/:ws/pipelines", permanent: false },

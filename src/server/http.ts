@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { ApiErrorBody, LeadFilter } from "@/lib/types";
 import { DataError } from "./errors";
 
-function errorResponse(status: number, code: string, message: string): Response {
-  const body: ApiErrorBody = { error: { code, message } };
+function errorResponse(status: number, code: string, message: string, fields?: Record<string, string>): Response {
+  const body: ApiErrorBody = { error: fields ? { code, message, fields } : { code, message } };
   return Response.json(body, { status });
 }
 
@@ -15,7 +15,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
   try {
     return await fn();
   } catch (error) {
-    if (error instanceof DataError) return errorResponse(error.status, error.code, error.message);
+    if (error instanceof DataError) return errorResponse(error.status, error.code, error.message, error.fields);
     if (error instanceof z.ZodError) {
       const issue = error.issues[0];
       return errorResponse(422, "validation", issue ? `${issue.path.join(".")}: ${issue.message}` : "invalid input");
@@ -90,6 +90,7 @@ export function parseLeadFilter(request: Request): LeadFilter {
     query: params.get("q") ?? undefined,
     responsible: params.get("responsible") ?? undefined,
     tagIds: params.get("tags")?.split(",").filter(Boolean),
+    tagMode: params.get("tagMode") === "all" ? "all" : undefined,
     noTask: params.get("noTask") === "1" || undefined,
     unread: params.get("unread") === "1" || undefined,
     stageId: params.get("stage") ?? undefined,

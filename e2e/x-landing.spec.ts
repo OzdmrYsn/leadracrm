@@ -49,7 +49,7 @@ test.describe("X tanıtım sayfası", () => {
     await expect(play.getByRole("status")).toHaveText(fill(t.board.moved, { name: "Toplantı odası", stage: l.play.stages[3] }));
     await expect(columns.nth(3)).toContainText("₺185.000");
     await expect(columns.nth(2)).toContainText(l.play.empty);
-    await expect(columns.nth(3).getByText(l.play.won, { exact: true })).toBeVisible();
+    await expect(columns.nth(3).getByRole("article").getByText(l.play.won, { exact: true })).toBeVisible();
     // İlk sütundan ilerleyen kart, değiştirilen adın değil sıradaki aşamanın adıyla duyurulur.
     await play.getByRole("button", { name: fill(l.play.advanceLabel, { name: "Vestiyer" }) }).click();
     await expect(columns.nth(0)).toContainText("₺41.500");
@@ -66,8 +66,11 @@ test.describe("X tanıtım sayfası", () => {
     const sources = page.getByRole("region", { name: l.sources.title });
     const ready = sources.getByRole("list").first();
     await expect(ready.getByText(t.sources.items.google_sheets.name)).toBeVisible();
-    await expect(ready.getByText(t.sources.items.whatsapp.name)).toHaveCount(0);
-    await expect(sources.getByRole("list").nth(1).getByText(t.sources.items.whatsapp.name)).toBeVisible();
+    // WhatsApp ve Instagram kendi Meta uygulamasının bilgileriyle bugün bağlanır; TikTok sıradadır.
+    await expect(ready.getByText(t.sources.items.whatsapp.name)).toBeVisible();
+    await expect(ready.getByText(t.sources.items.instagram.name)).toBeVisible();
+    await expect(ready.getByText(t.sources.items.tiktok.name)).toHaveCount(0);
+    await expect(sources.getByRole("list").nth(1).getByText(t.sources.items.tiktok.name)).toBeVisible();
 
     const text = (await page.locator("body").innerText()).toLocaleLowerCase("tr");
     if (hasBrandFile) expect(avoided.length).toBeGreaterThan(0);

@@ -18,6 +18,22 @@
     font-family: var(--font-sans);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Başlıklar biraz sıkı durur; büyüdükçe harf aralığı daralır. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
   }
 
   :focus-visible {
@@ -27,6 +43,17 @@
 
   ::selection {
     background: var(--accent-soft);
+  }
+
+  /* Arama kutusunda tarayıcının kendi mavi ✕ düğmesi gizlenir; aramayı temizlemek için kutu boşaltılır (Esc de siler). */
+  input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
+  /* İnce, sakin kaydırma çubukları (pano ve listelerde çok görünür). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
   }
 
   /* Koyu zeminlerde (kutlama şeridi, tanıtım sayfasının petrol bandı) odak halkası açık renge döner. */
@@ -42,6 +69,35 @@
   [data-surface="dark"] ::selection {
     background: var(--accent-hover);
   }
+}
+
+/* Site sohbet çerçevesi düğme kadar küçüktür: Next.js'in geliştirme göstergesi düğmenin üstüne biner. Gösterge yalnız
+   geliştirmede vardır; üretimde bu kuralın eşleşeceği bir öğe yoktur. */
+html:has([data-chat-frame]) nextjs-portal {
+  display: none;
+}
+
+/* Açılan katmanlar: menü ve panel kısa bir kaymayla gelir, pencere yerinde açılır. Arka perde solarak gelir; metin
+   taşıyan katmanlar hiç saydam olmaz. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* İçerik baştan görünürdür (saydamlık oynamaz): yalnız konum ve ölçü yerine oturur. */
+@keyframes pop-in {
+  from {
+    translate: 0 -4px;
+  }
+}
+
+.motion-fade[data-state="open"] {
+  animation: fade-in var(--motion-base) var(--ease-soft);
+}
+
+.motion-pop[data-state="open"] {
+  animation: pop-in var(--motion-fast) var(--ease-soft);
 }
 
 /* Tanıtım sayfası: ürün görseli sayfa açılırken yerine oturur. Yalnız konum oynar; içerik hep görünürdür. */

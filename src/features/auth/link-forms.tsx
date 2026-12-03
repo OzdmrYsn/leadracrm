@@ -73,6 +73,8 @@ export function VerifyPanel({ token }: { token: string | null }) {
   const { t } = useI18n();
   const a = t.auth;
   const [state, setState] = useState<"working" | "done" | "failed">(token ? "working" : "failed");
+  // Profilden e-posta değiştirme bağlantısıysa yeni adres.
+  const [changedTo, setChangedTo] = useState<string | null>(null);
   // Geliştirmede etkiler iki kez çalışır; belirteç tek kullanımlık olduğu için istek yalnız bir kez atılır.
   const started = useRef(false);
 
@@ -80,8 +82,11 @@ export function VerifyPanel({ token }: { token: string | null }) {
     if (!token || started.current) return;
     started.current = true;
     api
-      .post<{ verified: boolean }>("/api/auth/verify", { token })
-      .then(() => setState("done"))
+      .post<{ verified: boolean; changed?: boolean; email?: string }>("/api/auth/verify", { token })
+      .then((result) => {
+        if (result.changed && result.email) setChangedTo(result.email);
+        setState("done");
+      })
       .catch(() => setState("failed"));
   }, [token]);
 
@@ -96,7 +101,7 @@ export function VerifyPanel({ token }: { token: string | null }) {
   return (
     <div className="flex flex-col gap-4">
       <Notice tone="success" icon={<Check aria-hidden />}>
-        {a.verified}
+        {changedTo ? fill(a.emailChanged, { email: changedTo }) : a.verified}
       </Notice>
       <Link href="/login" className={buttonClass({ variant: "primary", className: "w-fit" })}>
         {a.backToLogin}
@@ -154,7 +159,7 @@ export function InviteForm({ token }: { token: string }) {
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
-      <p className="rounded-md border bg-surface px-3 py-2 text-sm text-fg">
+      <p className="rounded-lg bg-surface px-3.5 py-3 text-sm text-fg">
         {preview.inviterName ? fill(a.inviteFrom, { inviter: preview.inviterName, workspace: preview.workspaceName }) : fill(a.inviteTo, { workspace: preview.workspaceName })}{" "}
         {fill(a.inviteEmail, { email: preview.email })}
       </p>
@@ -163,7 +168,7 @@ export function InviteForm({ token }: { token: string }) {
         <p className="text-sm text-muted">{a.inviteExisting}</p>
       ) : (
         <Field id="invite-name" label={a.name} error={errors.name} required>
-          <Input id="invite-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={120} aria-invalid={errors.name ? true : undefined} aria-describedby={errors.name ? "invite-name-note" : undefined} />
+          <Input id="invite-name" className="h-10" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" maxLength={120} aria-invalid={errors.name ? true : undefined} aria-describedby={errors.name ? "invite-name-note" : undefined} />
         </Field>
       )}
       <Field id="invite-password" label={a.password} hint={preview.hasAccount ? undefined : a.passwordHint} error={errors.password} required>

@@ -80,6 +80,12 @@ export async function startSession(userId: string, request?: Request): Promise<v
   jar.delete(DEV_USER_COOKIE);
 }
 
+/** Bu tarayıcının oturum özeti (oturum yoksa null): "diğer cihazlardan çık" bu oturumu korur. */
+export async function currentSessionHash(): Promise<string | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? digest(token) : null;
+}
+
 /** Bu tarayıcıdaki oturumu kapatır. */
 export async function endSession(): Promise<void> {
   const jar = await cookies();

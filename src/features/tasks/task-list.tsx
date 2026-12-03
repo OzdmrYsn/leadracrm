@@ -67,7 +67,7 @@ export function TaskRow({
   }
 
   return (
-    <li className={cn("flex flex-col gap-2 rounded-lg border bg-bg p-2 shadow-card", overdue && "border-danger")}>
+    <li className={cn("flex flex-col gap-2 rounded-xl border bg-bg px-3 py-2.5", overdue && "border-danger/40 bg-danger-soft/40")}>
       {/* Dar alanda "Tamamla" alt satıra iner; metin sıkışmaz. */}
       <div className="flex flex-wrap items-start gap-2">
         <span aria-hidden className={cn("mt-0.5 shrink-0", done ? "text-success" : overdue ? "text-danger" : "text-muted")}>
@@ -83,7 +83,7 @@ export function TaskRow({
             {overdue ? <span className="font-medium text-danger">{t.tasks.overdue}</span> : null}
             {done ? <span>{t.tasks.done}</span> : null}
             {showTarget ? (
-              <Link href={taskHref(ws, task)} className="max-w-full truncate rounded-sm font-medium text-accent underline-offset-2 hover:underline">
+              <Link href={taskHref(ws, task)} className="max-w-full truncate rounded-sm font-medium text-fg underline decoration-border-strong underline-offset-2 hover:decoration-fg">
                 {task.target.name}
               </Link>
             ) : null}
@@ -96,7 +96,7 @@ export function TaskRow({
         </div>
         {task.responsible ? <Avatar name={task.responsible.name} size="sm" locale={locale} /> : null}
         {!done && !completing ? (
-          <Button size="sm" className="ml-auto" onClick={() => setCompleting(true)} aria-label={fill(t.tasks.completeLabel, { task: title })}>
+          <Button size="sm" className="ml-auto h-7" onClick={() => setCompleting(true)} aria-label={fill(t.tasks.completeLabel, { task: title })}>
             {t.tasks.complete}
           </Button>
         ) : null}
@@ -177,7 +177,7 @@ export function TaskList({
     return (
       <>
         {alert}
-        <p className="text-sm text-muted">{emptyText}</p>
+        <p className="rounded-lg border border-dashed border-border-strong px-3 py-3 text-sm text-muted">{emptyText}</p>
       </>
     );
   }

@@ -1,8 +1,9 @@
 // Pipeline ve aşama yönetimi. Yalnız yönetici yazar; RLS de aynısını zorlar.
 import type { StageColor } from "@/components/ui/tag";
+import { isCardFieldKey, type CardFieldKey } from "@/lib/card-fields";
 import type { Id, LossReason, Pipeline, Stage, StageNames } from "@/lib/types";
 import { DataError, isUuid, notFound } from "../errors";
-import { inWorkspace, logEvent, requireAdmin } from "./ctx";
+import { inWorkspace, logEvent, requireAdmin, type Ctx } from "./ctx";
 import { findStage, loadPipeline, loadPipelines, openStages } from "./shared";
 
 const MAX_PIPELINES = 50;
@@ -32,15 +33,67 @@ export function createPipeline(ws: string, input: { name: string; stageNames: St
   });
 }
 
-export function updatePipeline(ws: string, pipelineId: Id, input: { name?: string; incomingEnabled?: boolean }): Promise<Pipeline> {
+export function updatePipeline(
+  ws: string,
+  pipelineId: Id,
+  input: { name?: string; incomingEnabled?: boolean; cardFields?: string[] },
+): Promise<Pipeline> {
   return inWorkspace(ws, async (ctx) => {
     requireAdmin(ctx);
     const pipeline = await loadPipeline(ctx, pipelineId);
+    const cardFields = input.cardFields !== undefined ? await checkCardFields(ctx, input.cardFields) : pipeline.cardFields;
     await ctx.sql`
       update pipelines set
         name = ${input.name !== undefined ? input.name.trim() : pipeline.name},
-        incoming_enabled = ${input.incomingEnabled ?? pipeline.incomingEnabled}
+        incoming_enabled = ${input.incomingEnabled ?? pipeline.incomingEnabled},
+        card_fields = ${cardFields}::text[]
       where id = ${pipeline.id}`;
+    return loadPipeline(ctx, pipeline.id);
+  });
+}
+
+/**
+ * Kartta görünecek bilgiler: bilinen anahtarlar ve bu çalışma alanının lead ya da kişi alanları. Aynı anahtar iki
+ * kez yazılmaz; bilinmeyen anahtar ya da başka çalışma alanının alanı 422 alır.
+ */
+async function checkCardFields(ctx: Ctx, keys: string[]): Promise<CardFieldKey[]> {
+  const unique = [...new Set(keys)];
+  if (unique.some((key) => !isCardFieldKey(key))) throw new DataError(422, "invalid_card_field");
+  const fieldIds = unique.filter((key) => key.startsWith("field:")).map((key) => key.slice(6));
+  if (fieldIds.length) {
+    const rows = await ctx.sql<Array<{ id: Id }>>`
+      select id from custom_fields where workspace_id = ${ctx.ws.id} and entity_type in ('lead', 'contact') and id in ${ctx.sql(fieldIds)}`;
+    if (rows.length !== fieldIds.length) throw new DataError(422, "invalid_card_field");
+  }
+  return unique as CardFieldKey[];
+}
+
+/**
+ * Panonun ara aşamalarını sırasıyla ekler (ilk kurulum): yeni aşamalar son açık aşamanın ardına dizilir. Ad
+ * verilirse pano yeniden adlandırılır. Aynı ad iki kez yazılamaz; panoda zaten olan bir adla da çakışamaz.
+ */
+export function setupPipeline(ws: string, pipelineId: Id, input: { name?: string; stages: string[] }): Promise<Pipeline> {
+  return inWorkspace(ws, async (ctx) => {
+    requireAdmin(ctx);
+    const pipeline = await loadPipeline(ctx, pipelineId);
+    const names = input.stages.map((name) => name.trim());
+    const fold = (name: string) => name.toLocaleLowerCase("tr-TR");
+    const taken = new Set(pipeline.stages.map((stage) => fold(stage.name)));
+    for (const name of names) {
+      if (taken.has(fold(name))) throw new DataError(422, "stage_name_taken");
+      taken.add(fold(name));
+    }
+    if (pipeline.stages.length + names.length > MAX_STAGES) throw new DataError(422, "stage_limit");
+    const open = openStages(pipeline);
+    const start = (open.at(-1)?.sort ?? 10) + 10;
+    for (const [index, name] of names.entries()) {
+      await ctx.sql`
+        insert into stages (workspace_id, pipeline_id, name, kind, color, sort)
+        values (${ctx.ws.id}, ${pipeline.id}, ${name}, 'open', ${PALETTE[(open.length + index) % PALETTE.length]}, ${start + index * 10})`;
+    }
+    if (input.name !== undefined && input.name.trim() !== pipeline.name) {
+      await ctx.sql`update pipelines set name = ${input.name.trim()} where id = ${pipeline.id}`;
+    }
     return loadPipeline(ctx, pipeline.id);
   });
 }

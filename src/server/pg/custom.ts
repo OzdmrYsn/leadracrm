@@ -1,6 +1,6 @@
 // Özel alan tanımlarını okur ve değerleri türüne göre doğrular. Değerler kayıtların "custom" sütununda durur.
 import { isDay } from "@/lib/dates";
-import type { CustomField, CustomValue, CustomValues, EntityType } from "@/lib/types";
+import type { CustomField, CustomValue, CustomValues, EntityType, Id } from "@/lib/types";
 import { DataError, notFound } from "../errors";
 import type { Ctx } from "./ctx";
 
@@ -9,7 +9,10 @@ export async function loadFields(ctx: Ctx, entityType: EntityType): Promise<Cust
     select f.id, f.entity_type, f.name, f.type, f.sort,
       coalesce((
         select jsonb_agg(jsonb_build_object('id', o.id, 'label', o.value) order by o.sort, o.created_at, o.id)
-        from custom_field_options o where o.field_id = f.id), '[]'::jsonb) as options
+        from custom_field_options o where o.field_id = f.id), '[]'::jsonb) as options,
+      coalesce((
+        select jsonb_agg(r.stage_id order by r.stage_id) from custom_field_stage_rules r
+        where r.field_id = f.id and r.rule = 'required'), '[]'::jsonb) as required_stage_ids
     from custom_fields f
     where f.workspace_id = ${ctx.ws.id} and f.entity_type = ${entityType}
     order by f.sort, f.created_at, f.id`;
@@ -52,6 +55,23 @@ function normalizeValue(field: CustomField, value: CustomValue): CustomValue {
     default:
       // Şemada tanımlı ama arayüzde henüz desteklenmeyen türler.
       throw invalidValue(field);
+  }
+}
+
+const isEmpty = (value: CustomValue | undefined) => value === undefined || value === null || value === "" || value === false || (Array.isArray(value) && value.length === 0);
+
+/**
+ * Lead bir aşamaya taşınırken o aşama için zorunlu alanlar dolu olmalı. Eksik varsa 422 "required_fields" döner;
+ * eksik alanlar yanıtta alan kimliğiyle listelenir ki ekran adlarını gösterip doldurtabilsin.
+ */
+export async function checkRequiredFields(ctx: Ctx, stageId: Id, values: CustomValues): Promise<void> {
+  const rules = await ctx.sql<Array<{ id: Id; name: string }>>`
+    select f.id, f.name from custom_field_stage_rules r join custom_fields f on f.id = r.field_id
+    where r.workspace_id = ${ctx.ws.id} and r.stage_id = ${stageId} and r.rule = 'required'
+    order by f.sort, f.created_at, f.id`;
+  const missing = rules.filter((field) => isEmpty(values[field.id]));
+  if (missing.length > 0) {
+    throw new DataError(422, "required_fields", `fill before moving: ${missing.map((field) => field.name).join(", ")}`, Object.fromEntries(missing.map((field) => [field.id, "required"])));
   }
 }
 

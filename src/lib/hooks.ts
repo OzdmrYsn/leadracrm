@@ -17,6 +17,8 @@ import { api, ApiError } from "./api";
 import { createSerial } from "./serial";
 import type {
   Automation,
+  ChannelSetup,
+  SetupProgress,
   AutomationInput,
   Board,
   BulkAction,
@@ -45,8 +47,10 @@ import type {
   Invitation,
   Insights,
   GoogleStatus,
+  ChatTemplate,
   Intake,
   IntakeInput,
+  WebForm,
   Lead,
   LeadDetail,
   LeadFilter,
@@ -112,6 +116,7 @@ export function filterQuery(filter: LeadFilter): string {
   if (filter.query?.trim()) params.set("q", filter.query.trim());
   if (filter.responsible) params.set("responsible", filter.responsible);
   if (filter.tagIds?.length) params.set("tags", [...filter.tagIds].sort().join(","));
+  if (filter.tagMode === "all" && (filter.tagIds?.length ?? 0) > 1) params.set("tagMode", "all");
   if (filter.noTask) params.set("noTask", "1");
   if (filter.unread) params.set("unread", "1");
   if (filter.stageId) params.set("stage", filter.stageId);
@@ -152,6 +157,7 @@ export const keys = {
   messages: (ws: string, conversationId: Id): QueryKey => ["w", ws, "messages", conversationId],
   automations: (ws: string, pipelineId: string): QueryKey => ["w", ws, "automations", pipelineId],
   intakes: (ws: string): QueryKey => ["w", ws, "intakes"],
+  templates: (ws: string): QueryKey => ["w", ws, "templates"],
   members: (ws: string): QueryKey => ["w", ws, "members"],
   groups: (ws: string): QueryKey => ["w", ws, "groups"],
   search: (ws: string, query: string): QueryKey => ["w", ws, "search", query],
@@ -460,6 +466,24 @@ export function useDeleteLossReason(ws: string) {
   return useAdminMutation(ws, (id: Id) => api.delete(`${base(ws)}/loss-reasons/${id}`));
 }
 
+/* ---------- sohbet şablonları ---------- */
+
+export function useTemplates(ws: string) {
+  return useQuery({ queryKey: keys.templates(ws), queryFn: () => api.get<ChatTemplate[]>(`${base(ws)}/templates`) });
+}
+
+export function useCreateTemplate(ws: string) {
+  return useAdminMutation(ws, (input: { name: string; body: string }) => api.post<ChatTemplate>(`${base(ws)}/templates`, input));
+}
+
+export function useUpdateTemplate(ws: string) {
+  return useAdminMutation(ws, ({ id, ...input }: { id: Id; name?: string; body?: string }) => api.patch<ChatTemplate>(`${base(ws)}/templates/${id}`, input));
+}
+
+export function useDeleteTemplate(ws: string) {
+  return useAdminMutation(ws, (id: Id) => api.delete(`${base(ws)}/templates/${id}`));
+}
+
 /* ---------- özel görev türleri ---------- */
 
 export function useCreateTaskType(ws: string) {
@@ -575,7 +599,7 @@ export function useCreateField(ws: string) {
 }
 
 export function useUpdateField(ws: string) {
-  return useAdminMutation(ws, ({ fieldId, ...input }: { fieldId: Id; name?: string; options?: string[] }) =>
+  return useAdminMutation(ws, ({ fieldId, ...input }: { fieldId: Id; name?: string; options?: string[]; requiredStageIds?: Id[] }) =>
     api.patch<CustomField>(`${base(ws)}/fields/${fieldId}`, input),
   );
 }
@@ -648,7 +672,7 @@ export function useCreateIntake(ws: string) {
 }
 
 export function useUpdateIntake(ws: string) {
-  return useAdminMutation(ws, ({ id, ...input }: { id: Id; name?: string; stageId?: Id; tagId?: Id | null; isActive?: boolean }) =>
+  return useAdminMutation(ws, ({ id, ...input }: { id: Id; name?: string; stageId?: Id; tagId?: Id | null; isActive?: boolean; form?: WebForm }) =>
     api.patch<Intake>(`${base(ws)}/intakes/${id}`, input),
   );
 }
@@ -697,9 +721,14 @@ export function useCreatePipeline(ws: string) {
 }
 
 export function useUpdatePipeline(ws: string, pipelineId: Id) {
-  return useAdminMutation(ws, (input: { name?: string; incomingEnabled?: boolean }) =>
+  return useAdminMutation(ws, (input: { name?: string; incomingEnabled?: boolean; cardFields?: string[] }) =>
     api.patch<Pipeline>(`${base(ws)}/pipelines/${pipelineId}`, input),
   );
+}
+
+/** Panonun ilk kurulumu: ara aşamaları sırasıyla ekler, istenirse panoyu yeniden adlandırır. */
+export function useSetupPipeline(ws: string, pipelineId: Id) {
+  return useAdminMutation(ws, (input: { name?: string; stages: string[] }) => api.post<Pipeline>(`${base(ws)}/pipelines/${pipelineId}/setup`, input));
 }
 
 export function useCreateStage(ws: string, pipelineId: Id) {
@@ -830,6 +859,11 @@ export function useResendVerification() {
   return useMutation({ mutationFn: () => api.post<{ sent: boolean }>("/api/auth/verify/resend") });
 }
 
+/** İlk kurulum listesinin adımları; yalnız yönetici için istenir (uç da yalnız yöneticiye açıktır). */
+export function useSetupProgress(ws: string, enabled: boolean) {
+  return useQuery({ queryKey: ["w", ws, "setup"], queryFn: () => api.get<SetupProgress>(`${base(ws)}/setup`), enabled });
+}
+
 export function useInvitations(ws: string) {
   return useQuery({ queryKey: ["w", ws, "invitations"], queryFn: () => api.get<{ items: Invitation[]; sandbox: boolean }>(`${base(ws)}/invitations`) });
 }
@@ -879,7 +913,12 @@ export function useChannels(ws: string) {
 }
 
 export function useConnectChannel(ws: string) {
-  return useAdminMutation(ws, (input: { kind: ChannelKind; pipelineId?: Id } & Record<string, string | undefined>) => api.post<Channel>(`${base(ws)}/channels`, input));
+  return useAdminMutation(ws, (input: { kind: ChannelKind; pipelineId?: Id } & Record<string, string | undefined>) => api.post<Channel & { setup?: ChannelSetup }>(`${base(ws)}/channels`, input));
+}
+
+/** Yalnız site sohbeti: başlık, karşılama metni, açık / kapalı. */
+export function useUpdateChannel(ws: string) {
+  return useAdminMutation(ws, ({ id, ...input }: { id: Id; title?: string; greeting?: string; enabled?: boolean }) => api.patch<Channel>(`${base(ws)}/channels/${id}`, input));
 }
 
 export function useDisconnectChannel(ws: string) {
@@ -908,6 +947,7 @@ export function useSendMessage(ws: string, conversationId: Id | null, senderName
         errorCode: null,
         clientToken,
         createdAt: new Date().toISOString(),
+        file: null,
       };
       const messagesKey = keys.messages(ws, conversationId);
       await client.cancelQueries({ queryKey: messagesKey });
@@ -920,6 +960,21 @@ export function useSendMessage(ws: string, conversationId: Id | null, senderName
           { kind: "message", at: optimistic.createdAt, message: optimistic },
         ]);
       }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.all(ws) }),
+  });
+}
+
+/** Sohbete ek gönderir (görsel ya da dosya, isteğe bağlı açıklama). Yanıt gelince konuşma ve akış yenilenir. */
+export function useSendAttachment(ws: string, conversationId: Id | null) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, caption, clientToken }: { file: File; caption: string; clientToken: string }) => {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("caption", caption);
+      form.set("clientToken", clientToken);
+      return api.post<Message>(`${base(ws)}/conversations/${conversationId}/attachments`, form);
     },
     onSettled: () => client.invalidateQueries({ queryKey: keys.all(ws) }),
   });

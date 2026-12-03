@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Copy, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/feedback";
@@ -17,8 +17,20 @@ const NO_TAG = "none";
 
 export type Secret = { intake: Intake; token: string };
 
+/**
+ * Pencere içindeki formun eylem şeridi. Pencerenin kendi alt bilgisi gibi görünür (gri şerit, üstte ince çizgi): içerik
+ * kaydırma alanının sonuna yapışır ve kenarlara taşar.
+ */
+export function FormFooter({ children }: { children: ReactNode }) {
+  return <div className="-mx-6 mt-2 -mb-5 flex flex-wrap justify-end gap-2 rounded-b-xl border-t bg-surface px-6 py-3">{children}</div>;
+}
+
+/** Numaralı adımlar: numara küçük gri bir dairede, metin yanında. Numara sayaçtan gelir; liste anlamı korunur. */
+export const stepList =
+  "flex flex-col gap-2 text-sm text-fg [counter-reset:step] [&>li]:relative [&>li]:min-h-5 [&>li]:pl-7 [&>li]:[counter-increment:step] [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:left-0 [&>li]:before:flex [&>li]:before:size-5 [&>li]:before:items-center [&>li]:before:justify-center [&>li]:before:rounded-pill [&>li]:before:bg-surface-strong [&>li]:before:text-2xs [&>li]:before:text-muted [&>li]:before:tabular-nums [&>li]:before:content-[counter(step)]";
+
 /** Kopyalanabilir, salt okunur metin. Pano erişimi yoksa metin seçilir; kullanıcı elle kopyalar. */
-function CopyBox({ label, value, multiline = false }: { label: string; value: string; multiline?: boolean }) {
+export function CopyBox({ label, value, multiline = false, rows = 8 }: { label: string; value: string; multiline?: boolean; rows?: number }) {
   const { t } = useI18n();
   const id = useId();
   const [copied, setCopied] = useState(false);
@@ -35,7 +47,7 @@ function CopyBox({ label, value, multiline = false }: { label: string; value: st
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={id} className="text-sm font-medium text-fg">
           {label}
@@ -45,7 +57,7 @@ function CopyBox({ label, value, multiline = false }: { label: string; value: st
         </Button>
       </div>
       {multiline ? (
-        <Textarea id={id} readOnly value={value} rows={8} className="font-mono text-xs" onFocus={(event) => event.currentTarget.select()} />
+        <Textarea id={id} readOnly value={value} rows={rows} className="resize-none font-mono text-xs" onFocus={(event) => event.currentTarget.select()} />
       ) : (
         <Input id={id} readOnly value={value} className="font-mono text-xs" onFocus={(event) => event.currentTarget.select()} />
       )}
@@ -53,11 +65,11 @@ function CopyBox({ label, value, multiline = false }: { label: string; value: st
   );
 }
 
-function Steps({ title, steps }: { title: string; steps: readonly string[] }) {
+export function Steps({ title, steps }: { title: string; steps: readonly string[] }) {
   return (
     <>
       <h3 className="text-sm font-semibold text-fg">{title}</h3>
-      <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-fg">
+      <ol className={stepList}>
         {steps.map((step) => (
           <li key={step}>{step}</li>
         ))}
@@ -81,16 +93,16 @@ export function SecretPanel({ secret, onDone }: { secret: Secret; onDone: () => 
       </Notice>
       {local ? <Notice tone="info">{t.intakes.localWarning}</Notice> : null}
       <CopyBox label={t.intakes.url} value={url} />
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         {provider === "google_sheets" || provider === "google_forms" ? (
           <>
             <Steps title={provider === "google_forms" ? fill(t.sources.guideTitle, { name }) : t.intakes.sheetsTitle} steps={provider === "google_forms" ? t.sources.guides.google_forms : t.intakes.sheetsSteps} />
             <CopyBox label={t.intakes.script} value={sheetsScript(url)} multiline />
           </>
-        ) : provider === "generic" ? (
+        ) : provider === "generic" || provider === "web_form" ? (
           <>
             <h3 className="text-sm font-semibold text-fg">{t.intakes.genericTitle}</h3>
-            <p className="text-sm text-fg">{t.intakes.genericBody}</p>
+            <p className="text-sm text-muted">{t.intakes.genericBody}</p>
             <CopyBox label={t.intakes.example} value={exampleBody} multiline />
           </>
         ) : (
@@ -100,11 +112,11 @@ export function SecretPanel({ secret, onDone }: { secret: Secret; onDone: () => 
           </>
         )}
       </div>
-      <div className="flex justify-end">
+      <FormFooter>
         <Button variant="primary" onClick={onDone}>
           {t.intakes.done}
         </Button>
-      </div>
+      </FormFooter>
     </div>
   );
 }
@@ -203,14 +215,14 @@ export function ConnectForm({
           <Select id="intake-tag" value={tagId} onValueChange={setTagId} options={[{ value: NO_TAG, label: t.intakes.noTag }, ...tags.map((tag) => ({ value: tag.id, label: tag.name }))]} />
         </Field>
       </div>
-      <div className="flex justify-end gap-2 pt-2">
+      <FormFooter>
         <Button variant="ghost" onClick={onCancel}>
           {t.common.cancel}
         </Button>
         <Button type="submit" variant="primary" loading={create.isPending}>
           {t.intakes.submit}
         </Button>
-      </div>
+      </FormFooter>
     </form>
   );
 }

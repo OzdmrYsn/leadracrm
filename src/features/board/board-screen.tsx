@@ -14,12 +14,12 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Ellipsis, FlaskConical, Funnel, Inbox, PartyPopper, Pencil, Plus, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Ellipsis, FlaskConical, Funnel, Inbox, Kanban, LayoutList, List, PartyPopper, Pencil, Plus, TriangleAlert } from "lucide-react";
 import { ScreenHeader } from "@/components/app/shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass, segmentClass, segmentRail } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Confetti } from "@/components/ui/confetti";
-import { LeadCard, StageHeader } from "@/components/ui/crm";
+import { LeadCard, StageFrieze, StageHeader, type LeadCardProps } from "@/components/ui/crm";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
 import { Menu, type MenuItem } from "@/components/ui/overlay";
 import { FilterBar } from "@/features/filter/filter-bar";
@@ -27,44 +27,33 @@ import { emptyFilter, isFiltered, toLeadFilter, type LeadFilterState } from "@/f
 import { fill, useI18n } from "@/i18n";
 import { ApiError } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { formatAgo, formatMoney } from "@/lib/format";
-import { keys, useBoard, useDebounced, useMoveLead, useNow, useReorderPipelines, useSession, useSimulateInbound } from "@/lib/hooks";
+import { formatMoney } from "@/lib/format";
+import { keys, useBoard, useDebounced, useFields, useMoveLead, useNow, useReorderPipelines, useSession, useSimulateInbound } from "@/lib/hooks";
 import { canAdd } from "@/lib/rights";
 import type { BoardColumn, LeadSummary, Stage } from "@/lib/types";
+import { cardContent, type CardContext } from "./card-content";
+import { CardFieldsDialog } from "./card-fields-dialog";
 import { LossReasonDialog } from "./loss-reason-dialog";
 import { NewLeadDialog } from "./new-lead-dialog";
 import { EditPipelineDialog, NewPipelineDialog } from "./pipeline-dialogs";
+import { PipelineSetup } from "./pipeline-setup";
 
 const isDev = process.env.NODE_ENV !== "production";
 
 type CardProps = {
   ws: string;
   lead: LeadSummary;
+  /** Kartın gösterecekleri: pano ayarına göre süzülmüş (card-content). */
+  content: LeadCardProps;
+  /** Pano ayarında görev uyarısı açık mı? */
+  taskWarning: boolean;
   stages: Stage[];
   currentStage: Stage;
-  now: number;
-  locale: string;
   onMove: (lead: LeadSummary, stage: Stage) => void;
 };
 
-function cardProps(lead: LeadSummary, now: number, locale: string, t: ReturnType<typeof useI18n>["t"]) {
-  return {
-    name: lead.name,
-    contact: [lead.contactName, lead.companyName].filter(Boolean).join(" · ") || undefined,
-    avatarName: lead.contactName ?? undefined,
-    price: lead.priceMinor > 0 ? formatMoney(lead.priceMinor, lead.currency, locale) : undefined,
-    lastMessage: lead.lastMessagePreview ?? undefined,
-    time: formatAgo(lead.lastMessageAt ?? lead.updatedAt, now, t.time),
-    tags: lead.tags.map((tag) => ({ label: tag.name, color: tag.color })),
-    unread: lead.unread,
-    unreadLabel: fill(t.board.unread, { count: lead.unread }),
-    owner: lead.responsible?.name,
-    locale,
-  };
-}
-
 /** Sürüklenebilir kart. Klavye ve ekran okuyucu için aynı işlem kart menüsündedir. */
-function BoardCard({ ws, lead, stages, currentStage, now, locale, onMove }: CardProps) {
+function BoardCard({ ws, lead, content, taskWarning, stages, currentStage, onMove }: CardProps) {
   const { t } = useI18n();
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: lead.id });
 
@@ -78,14 +67,20 @@ function BoardCard({ ws, lead, stages, currentStage, now, locale, onMove }: Card
   return (
     <li ref={setNodeRef} {...listeners} className={cn("touch-none", isDragging && "opacity-40")}>
       <LeadCard
-        {...cardProps(lead, now, locale, t)}
-        noTaskLabel={currentStage.kind === "open" && !lead.hasTask ? t.board.noTask : undefined}
+        {...content}
+        noTaskLabel={taskWarning && currentStage.kind === "open" && !lead.hasTask ? t.board.noTask : undefined}
         href={`/w/${ws}/leads/${lead.id}`}
         actions={
           <Menu
             items={items}
             trigger={
-              <Button variant="ghost" size="sm" iconOnly aria-label={fill(t.board.cardMenu, { name: lead.name })}>
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                aria-label={fill(t.board.cardMenu, { name: lead.name })}
+                className="size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
+              >
                 <Ellipsis aria-hidden />
               </Button>
             }
@@ -119,11 +114,13 @@ function Column({
   return (
     <section
       ref={setNodeRef}
+      id={`lane-${column.stage.id}`}
       aria-label={column.stage.name}
+      // Sütun nane zeminin üstünde açık durur; kimliği başlığın altındaki renk şerididir. Kartlar beyaz ve yumuşak gölgelidir.
       className={cn(
-        "flex w-(--layout-board-column) shrink-0 flex-col gap-2 rounded-md p-1.5 transition-colors",
-        isOver && "bg-accent-soft ring-2 ring-accent",
-        dragging && !isOver && column.stage.kind !== "incoming" && "ring-1 ring-border-input",
+        "flex max-h-full w-(--layout-board-column) shrink-0 scroll-ml-4 flex-col gap-2.5 rounded-2xl px-2 pt-2 pb-2 transition-[background-color,box-shadow]",
+        isOver && "bg-accent-soft ring-2 ring-accent-bright/40",
+        dragging && !isOver && column.stage.kind !== "incoming" && "bg-bg/50 ring-1 ring-border-strong ring-inset",
       )}
     >
       <StageHeader
@@ -132,12 +129,12 @@ function Column({
         countLabel={fill(t.board.leadCount, { count: column.count })}
         total={column.totalMinor > 0 ? formatMoney(column.totalMinor, currency, locale) : undefined}
       />
-      {hint ? <p className="px-1 text-center text-xs text-muted">{hint}</p> : null}
+      {hint ? <p className="px-1.5 text-xs text-muted">{hint}</p> : null}
       {quickAdd}
       {column.leads.length > 0 ? (
-        <ul className="flex flex-col gap-2">{children}</ul>
+        <ul className="-mx-1 flex min-h-0 flex-col gap-2 overflow-y-auto px-1 pb-1">{children}</ul>
       ) : (
-        <p className="rounded-md border border-dashed border-border-input px-3 py-6 text-center text-sm text-muted">{t.board.emptyColumn}</p>
+        <p className="rounded-xl border border-dashed border-border-strong px-3 py-8 text-center text-sm text-muted">{t.board.emptyColumn}</p>
       )}
     </section>
   );
@@ -150,7 +147,7 @@ function CloseZone({ stage, label }: { stage: Stage; label: string }) {
     <div
       ref={setNodeRef}
       className={cn(
-        "flex h-14 flex-1 items-center justify-center rounded-md border-2 border-dashed text-sm font-medium transition-colors",
+        "flex h-14 flex-1 items-center justify-center rounded-2xl border-2 border-dashed text-sm font-semibold transition-colors",
         stage.kind === "won" ? "border-success text-success" : "border-danger text-danger",
         isOver && (stage.kind === "won" ? "bg-success-soft" : "bg-danger-soft"),
       )}
@@ -180,9 +177,13 @@ export function BoardScreen({ ws }: { ws: string }) {
   const reorder = useReorderPipelines(ws);
 
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<"lead" | "newPipeline" | "editPipeline" | null>(null);
+  const [dialog, setDialog] = useState<"lead" | "newPipeline" | "editPipeline" | "cardFields" | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  // Zorunlu alanı boş olduğu için taşınamayan lead: adı ve doldurulacak alanlar, karta giden bağlantıyla söylenir.
+  const [required, setRequired] = useState<{ leadId: string; text: string } | null>(null);
+  const leadFields = useFields(ws, "lead");
+  const contactFields = useFields(ws, "contact");
   const [lossFor, setLossFor] = useState<{ id: string; name: string } | null>(null);
   // Kazanılan satışın kutlaması: renkli bloklar ve kısa bir şerit. Süstür; duyuru aşağıdaki durum satırından yapılır.
   const [win, setWin] = useState<{ burst: number; name: string; amount: string } | null>(null);
@@ -206,10 +207,22 @@ export function BoardScreen({ ws }: { ws: string }) {
   const won = stages.find((stage) => stage.kind === "won");
   const lost = stages.find((stage) => stage.kind === "lost");
   const totalOpen = visible.reduce((sum, column) => sum + column.count, 0);
-  const open = columns.filter((column) => column.stage.kind === "open");
-  const openCount = open.reduce((sum, column) => sum + column.count, 0);
-  const openMinor = open.reduce((sum, column) => sum + column.totalMinor, 0);
+  // Başlıktaki özet bordürle aynı şeyi sayar: gelen talepler de açık iştir (liste ekranının "Açık" görünümü de sayar).
+  const openCount = visible.reduce((sum, column) => sum + column.count, 0);
+  const openMinor = visible.reduce((sum, column) => sum + column.totalMinor, 0);
   const filtered = isFiltered(filterState, "board");
+  // Ara aşaması olmayan pano önce kurulur (hazır aşama yoktur).
+  const needsSetup = Boolean(board.data) && !firstOpenId;
+  const workspace = session.data?.workspace;
+  const cardFields = pipeline?.cardFields ?? [];
+  const cardContext: CardContext = {
+    fields: cardFields,
+    customFields: [...(leadFields.data ?? []), ...(contactFields.data ?? [])],
+    now,
+    workspace: { locale, timezone: workspace?.timezone ?? "Europe/Istanbul", dateFormat: workspace?.dateFormat ?? "text" },
+    t,
+  };
+  const taskWarning = cardFields.includes("task");
   const missingPipeline = board.error instanceof ApiError && board.error.status === 404;
 
   function switchPipeline(id: string) {
@@ -220,6 +233,7 @@ export function BoardScreen({ ws }: { ws: string }) {
   function moveLead(lead: LeadSummary, stage: Stage) {
     if (lead.stageId === stage.id) return;
     setProblem(null);
+    setRequired(null);
     move.mutate(
       { leadId: lead.id, stageId: stage.id, expectedStageId: lead.stageId },
       {
@@ -232,10 +246,14 @@ export function BoardScreen({ ws }: { ws: string }) {
           }
           if (stage.kind === "lost" && (session.data?.lossReasons.length ?? 0) > 0) setLossFor({ id: lead.id, name: lead.name });
         },
-        onError: (error) =>
-          setProblem(
-            error instanceof ApiError && error.status === 409 ? fill(t.board.moveConflict, { name: lead.name }) : errorText(error, t),
-          ),
+        onError: (error) => {
+          if (error instanceof ApiError && error.code === "required_fields" && error.fields) {
+            const names = (leadFields.data ?? []).filter((field) => error.fields?.[field.id]).map((field) => field.name);
+            setRequired({ leadId: lead.id, text: fill(t.board.requiredMissing, { name: lead.name, fields: names.join(", ") }) });
+            return;
+          }
+          setProblem(error instanceof ApiError && error.status === 409 ? fill(t.board.moveConflict, { name: lead.name }) : errorText(error, t));
+        },
       },
     );
   }
@@ -283,6 +301,9 @@ export function BoardScreen({ ws }: { ws: string }) {
     ),
     { kind: "separator" },
     { label: t.pipeline.edit, icon: <Pencil aria-hidden />, onSelect: () => setDialog("editPipeline"), disabled: !pipeline },
+    ...(session.data?.user.isAdmin
+      ? [{ label: t.cardFields.menu, icon: <LayoutList aria-hidden />, onSelect: () => setDialog("cardFields"), disabled: !pipeline } satisfies MenuItem]
+      : []),
     ...orderItems,
     { label: t.pipeline.create, icon: <Plus aria-hidden />, onSelect: () => setDialog("newPipeline") },
   ];
@@ -304,24 +325,20 @@ export function BoardScreen({ ws }: { ws: string }) {
         }
       >
         {board.data && openCount > 0 ? (
-          <p className="hidden pr-2 text-sm text-muted xl:block">
-            {fill(t.board.summary, { count: openCount })}
+          <p className="hidden items-center gap-2 pr-1 text-sm text-muted xl:flex">
+            <span>{fill(t.board.summary, { count: openCount })}</span>
             {openMinor > 0 ? (
-              <>
-                {" · "}
-                <span className="font-semibold text-fg tabular-nums">{formatMoney(openMinor, board.data.currency, locale)}</span>
-              </>
+              <span className="rounded-sm bg-surface-strong px-1.5 py-0.5 font-semibold text-fg tabular-nums">{formatMoney(openMinor, board.data.currency, locale)}</span>
             ) : null}
           </p>
         ) : null}
-        <nav aria-label={t.board.title} className="flex gap-1">
-          <span aria-current="page" className="flex h-8 items-center rounded-md bg-accent-soft px-3 text-sm font-semibold text-accent">
+        <nav aria-label={t.board.title} className={segmentRail}>
+          <span aria-current="page" className={segmentClass(true)}>
+            <Kanban aria-hidden />
             {t.board.viewBoard}
           </span>
-          <Link
-            href={`/w/${ws}/leads`}
-            className="flex h-8 items-center rounded-md px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-strong hover:text-fg"
-          >
+          <Link href={`/w/${ws}/leads`} className={segmentClass(false)}>
+            <List aria-hidden />
             {t.board.viewList}
           </Link>
         </nav>
@@ -333,12 +350,13 @@ export function BoardScreen({ ws }: { ws: string }) {
             loading={simulate.isPending}
             onClick={() => simulate.mutate({}, { onSuccess: () => setAnnouncement(t.board.simulated) })}
           >
-            {t.board.simulate}
+            <span className="sr-only lg:not-sr-only">{t.board.simulate}</span>
           </Button>
         ) : null}
         {mayAdd ? (
           <Button
             ref={addButtonRef}
+            data-primary-action
             variant="primary"
             size="sm"
             icon={<Plus aria-hidden />}
@@ -346,14 +364,36 @@ export function BoardScreen({ ws }: { ws: string }) {
               setQuickStage(null);
               setDialog("lead");
             }}
-            disabled={!session.data || !pipeline}
+            disabled={!session.data || !pipeline || needsSetup}
+            title={needsSetup ? t.pipeline.setup.needStagesForLead : undefined}
           >
-            {t.board.addLead}
+            <span className="sr-only sm:not-sr-only">{t.board.addLead}</span>
           </Button>
         ) : null}
       </ScreenHeader>
 
-      <FilterBar ws={ws} session={session.data} scope="board" value={filterState} onChange={setFilterState} />
+      {board.data && visible.length > 0 ? (
+        <div className="shrink-0 border-b bg-bg px-4 py-3 md:px-5">
+          <StageFrieze
+            scroll
+            label={t.board.frieze}
+            tiles={visible.map((column) => ({
+              id: column.stage.id,
+              name: column.stage.name,
+              color: column.stage.color,
+              countLabel: fill(t.board.leadCount, { count: column.count }),
+              total: column.totalMinor > 0 ? formatMoney(column.totalMinor, board.data.currency, locale) : undefined,
+              weight: column.totalMinor,
+            }))}
+            actionHint={() => t.board.friezeGo}
+            onSelect={(id) =>
+              document.getElementById(`lane-${id}`)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline: "start", block: "nearest" })
+            }
+          />
+        </div>
+      ) : null}
+
+      {needsSetup ? null : <FilterBar ws={ws} session={session.data} scope="board" value={filterState} onChange={setFilterState} />}
 
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -366,8 +406,24 @@ export function BoardScreen({ ws }: { ws: string }) {
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="text-xs font-semibold text-highlight">{t.board.wonBanner}</span>
-            <span className="truncate font-display text-base font-bold">{[win.name, win.amount].filter(Boolean).join(" · ")}</span>
+            <span className="flex min-w-0 items-baseline gap-2 font-display text-base font-semibold">
+              <span className="truncate">{win.name}</span>
+              {win.amount ? <span className="shrink-0 text-highlight tabular-nums">{win.amount}</span> : null}
+            </span>
           </span>
+        </div>
+      ) : null}
+
+      {required ? (
+        <div className="px-4 pt-3">
+          <Notice tone="warning" icon={<TriangleAlert aria-hidden />}>
+            <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span>{required.text}</span>
+              <Link href={`/w/${ws}/leads/${required.leadId}`} className="rounded-sm font-semibold text-fg underline underline-offset-4">
+                {t.board.requiredOpen}
+              </Link>
+            </span>
+          </Notice>
         </div>
       ) : null}
 
@@ -407,12 +463,17 @@ export function BoardScreen({ ws }: { ws: string }) {
             }
           />
         </div>
+      ) : needsSetup && pipeline ? (
+        <div className="flex min-h-0 flex-1 flex-col bg-canvas">
+          <PipelineSetup key={pipeline.id} ws={ws} pipeline={pipeline} isAdmin={session.data?.user.isAdmin ?? false} onDone={setAnnouncement} />
+        </div>
       ) : (
         <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
-          <div className="flex min-h-0 flex-1 flex-col">
+          {/* Sütunların arkası açık nane zemindir; kartlar bunun üstünde beyaz durur. */}
+          <div className="flex min-h-0 flex-1 flex-col bg-canvas">
             {totalOpen === 0 ? (
               <div className="px-4 pt-4">
-                <div className="rounded-lg border bg-bg">
+                <div className="rounded-2xl bg-bg shadow-card">
                   {filtered ? (
                     <EmptyState
                       icon={<Funnel />}
@@ -430,10 +491,20 @@ export function BoardScreen({ ws }: { ws: string }) {
                       title={t.board.emptyBoardTitle}
                       body={t.board.emptyBoardBody}
                       action={
-                        mayAdd ? (
-                          <Button variant="primary" size="sm" icon={<Plus aria-hidden />} onClick={() => setDialog("lead")}>
-                            {t.board.addLead}
-                          </Button>
+                        mayAdd || session.data?.user.isAdmin ? (
+                          <span className="flex flex-wrap items-center justify-center gap-2">
+                            {mayAdd ? (
+                              <Button variant="primary" size="sm" icon={<Plus aria-hidden />} onClick={() => setDialog("lead")}>
+                                {t.board.addLead}
+                              </Button>
+                            ) : null}
+                            {/* Yeni çalışma alanında kalan kurulum adımları Bugün ekranındadır. */}
+                            {session.data?.user.isAdmin ? (
+                              <Link href={`/w/${ws}/home`} className={buttonClass({ variant: "secondary", size: "sm" })}>
+                                {t.board.setupSteps}
+                              </Link>
+                            ) : null}
+                          </span>
                         ) : undefined
                       }
                     />
@@ -441,7 +512,7 @@ export function BoardScreen({ ws }: { ws: string }) {
                 </div>
               </div>
             ) : null}
-            <div className="flex min-h-0 flex-1 items-start gap-2 overflow-auto px-2 py-4 md:px-3">
+            <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-auto p-3 md:p-4">
               {visible.map((column) => (
                 <Column
                   key={column.stage.id}
@@ -460,7 +531,7 @@ export function BoardScreen({ ws }: { ws: string }) {
                           setQuickStage(column.stage.id);
                           setDialog("lead");
                         }}
-                        className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-dashed border-border-input text-sm font-medium text-muted transition-colors hover:border-accent hover:bg-bg hover:text-accent"
+                        className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-strong text-sm font-medium text-muted transition-colors hover:border-solid hover:bg-bg hover:text-fg"
                       >
                         <Plus aria-hidden className="size-4" />
                         {t.board.quickAdd}
@@ -473,10 +544,10 @@ export function BoardScreen({ ws }: { ws: string }) {
                       key={lead.id}
                       ws={ws}
                       lead={lead}
+                      content={cardContent(lead, cardContext)}
+                      taskWarning={taskWarning}
                       stages={stages}
                       currentStage={column.stage}
-                      now={now}
-                      locale={locale}
                       onMove={moveLead}
                     />
                   ))}
@@ -493,7 +564,7 @@ export function BoardScreen({ ws }: { ws: string }) {
           <DragOverlay>
             {activeLead ? (
               <div className="w-(--layout-board-column)">
-                <LeadCard {...cardProps(activeLead, now, locale, t)} dragging />
+                <LeadCard {...cardContent(activeLead, cardContext)} dragging />
               </div>
             ) : null}
           </DragOverlay>
@@ -517,6 +588,16 @@ export function BoardScreen({ ws }: { ws: string }) {
             pipeline={pipeline}
             open={dialog === "editPipeline"}
             onOpenChange={(open) => setDialog(open ? "editPipeline" : null)}
+            returnFocusTo={pipelineMenuRef}
+          />
+          <CardFieldsDialog
+            ws={ws}
+            pipeline={pipeline}
+            workspace={session.data.workspace}
+            sample={allLeads[0] ?? null}
+            open={dialog === "cardFields"}
+            onOpenChange={(open) => setDialog(open ? "cardFields" : null)}
+            onSaved={setAnnouncement}
             returnFocusTo={pipelineMenuRef}
           />
         </>

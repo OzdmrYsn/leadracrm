@@ -5,13 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Ellipsis, MessageSquare, Plus, Trash2, TriangleAlert, UserRoundPlus } from "lucide-react";
 import { InlineField } from "@/components/app/inline-field";
+import { propLabel, propRow } from "@/components/app/record";
 import { ScreenHeader } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
 import { Dialog, DialogClose, Menu } from "@/components/ui/overlay";
 import { Select } from "@/components/ui/select";
+import { StageFrieze } from "@/components/ui/crm";
 import { Badge, Tag } from "@/components/ui/tag";
 import { Composer } from "@/features/chat/composer";
+import { windowNotice } from "@/features/chat/window-notice";
 import { Feed } from "@/features/chat/feed";
 import { IncomingPanel } from "@/features/chat/incoming-panel";
 import { CompanyBlock } from "@/features/companies/company-block";
@@ -30,13 +34,15 @@ import {
   useLeadFeed,
   useMarkRead,
   useNow,
+  useSendAttachment,
   useSendMessage,
   useSession,
   useSetLeadTags,
   useUpdateLead,
+  useFields,
 } from "@/lib/hooks";
 import { can } from "@/lib/rights";
-import type { Id } from "@/lib/types";
+import { ATTACHMENT_CHANNELS, type Id } from "@/lib/types";
 
 const UNASSIGNED = "none";
 const NO_REASON = "none";
@@ -61,6 +67,8 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
   const conversationId = conversation?.id ?? null;
   const unread = conversation?.unreadCount ?? 0;
   const send = useSendMessage(ws, conversationId, session.data?.user.name ?? "", leadId);
+  const attach = useSendAttachment(ws, conversationId);
+  const leadFields = useFields(ws, "lead");
   const markReadMutate = markRead.mutate;
 
   // Kart açıkken gelen mesajlar okunmuş sayılır.
@@ -129,7 +137,11 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
   function save(input: Parameters<typeof update.mutateAsync>[0]) {
     setProblem(null);
     return update.mutateAsync(input).catch((error: unknown) => {
-      setProblem(error instanceof ApiError && error.status === 409 ? t.lead.stageConflict : errorText(error, t));
+      if (error instanceof ApiError && error.code === "required_fields" && error.fields) {
+        // Aşamanın zorunlu alanları boş: hangilerinin doldurulacağı adlarıyla söylenir; alanlar bu panelde.
+        const names = (leadFields.data ?? []).filter((field) => error.fields?.[field.id]).map((field) => field.name);
+        setProblem(fill(t.board.requiredMissing, { name: lead.name, fields: names.join(", ") }));
+      } else setProblem(error instanceof ApiError && error.status === 409 ? t.lead.stageConflict : errorText(error, t));
       throw error;
     });
   }
@@ -156,6 +168,9 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
       disabled: item.kind === "incoming",
     }));
 
+  const track = pipeline.stages.filter((item) => item.kind === "open").sort((a, b) => a.sort - b.sort);
+  const trackIndex = track.findIndex((item) => item.id === stage.id);
+
   return (
     <>
       <ScreenHeader title={lead.name} before={back}>
@@ -174,8 +189,37 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
         ) : null}
       </ScreenHeader>
 
+      {/* Aşama bordürü: geçilen aşamalar soluk sırla ve onay işaretiyle, bulunulan aşama tam sırla ve koyu çerçeveyle,
+          sıradaki aşama "buraya taşı" yazılı kobalt çerçeveli karo olarak durur: bir sonraki adım ekranın en belirgin
+          eylemidir. Herhangi bir karoya basmak lead'i oraya taşır; panodaki bordürle aynı parçadır. */}
+      {track.length > 0 ? (
+        <div className="shrink-0 border-b px-4 py-2.5 md:px-5">
+          <StageFrieze
+            size="sm"
+            label={t.lead.stageTrack}
+            tiles={track.map((item, index) => ({
+              id: item.id,
+              name: item.name,
+              color: item.color,
+              state:
+                stage.kind === "won" || (trackIndex >= 0 && index < trackIndex)
+                  ? "past"
+                  : item.id === stage.id
+                    ? "current"
+                    : index === trackIndex + 1 && stage.kind !== "lost" && mayEdit
+                      ? "next"
+                      : "future",
+            }))}
+            nextLabel={t.lead.stageTrackNext}
+            actionHint={(tile) => (tile.state === "current" ? t.lead.stageTrackHere : t.lead.stageTrackMoveTo)}
+            disabled={(tile) => !mayEdit || update.isPending || tile.state === "current"}
+            onSelect={(id) => void save({ stageId: id, expectedStageId: stage.id }).catch(() => undefined)}
+          />
+        </div>
+      ) : null}
+
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[var(--layout-record-panel)_minmax(0,1fr)] lg:overflow-hidden">
-        <section aria-label={t.lead.details} className="flex flex-col gap-2 border-b bg-bg p-3 lg:overflow-y-auto lg:border-r lg:border-b-0">
+        <section aria-label={t.lead.details} className="flex flex-col gap-1 border-b bg-bg p-3 lg:overflow-y-auto lg:border-r lg:border-b-0">
           {!mayEdit ? <Notice tone="info">{t.lead.readOnly}</Notice> : null}
           {problem ? (
             <Notice tone="warning" icon={<TriangleAlert aria-hidden />}>
@@ -200,11 +244,12 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
             onSave={(next) => save({ priceMinor: parseMoney(next) ?? 0 })}
           />
 
-          <div className="flex flex-col gap-1 px-2 py-1">
-            <label htmlFor="lead-stage" className="text-xs text-muted">
+          <div className={propRow}>
+            <label htmlFor="lead-stage" className={propLabel}>
               {t.lead.stage}
             </label>
             <Select
+              variant="ghost"
               id="lead-stage"
               value={stage.id}
               disabled={update.isPending}
@@ -214,11 +259,12 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
           </div>
 
           {stage.kind === "lost" && session.data.lossReasons.length > 0 ? (
-            <div className="flex flex-col gap-1 px-2 py-1">
-              <label htmlFor="lead-loss-reason" className="text-xs text-muted">
+            <div className={propRow}>
+              <label htmlFor="lead-loss-reason" className={propLabel}>
                 {t.lead.lossReason}
               </label>
               <Select
+                variant="ghost"
                 id="lead-loss-reason"
                 value={lead.lossReasonId ?? NO_REASON}
                 disabled={update.isPending}
@@ -228,11 +274,12 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-1 px-2 py-1">
-            <label htmlFor="lead-responsible" className="text-xs text-muted">
+          <div className={propRow}>
+            <label htmlFor="lead-responsible" className={propLabel}>
               {t.lead.responsible}
             </label>
             <Select
+              variant="ghost"
               id="lead-responsible"
               value={responsible?.id ?? UNASSIGNED}
               disabled={update.isPending}
@@ -243,39 +290,41 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
 
           <TasksSection ws={ws} session={session.data} target={{ kind: "lead", id: lead.id, name: lead.name }} now={now} variant="panel" />
 
-          <div className="flex flex-col gap-3 px-2 py-2">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-xs text-muted">{t.lead.contact}</h2>
+          <div className="mt-2 flex flex-col gap-1 border-t pt-3">
+            <div className={cn(propRow, "items-start")}>
+              <h2 className={propLabel}>{t.lead.contact}</h2>
               {contact ? (
-                <div className="flex flex-col gap-2">
+                <div className="flex min-w-0 flex-col gap-1.5 py-1.5">
                   <div className="text-sm text-fg">
                     <p className="font-medium">
-                      <Link href={`/w/${ws}/contacts/${contact.id}`} className="rounded-sm font-semibold text-accent underline-offset-2 hover:underline">
+                      <Link href={`/w/${ws}/contacts/${contact.id}`} className="rounded-sm font-semibold text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
                         {contact.name}
                       </Link>
                     </p>
                     {contact.company && contact.companyId !== lead.companyId ? <p className="text-muted">{contact.company}</p> : null}
                     {contact.handles.map((handle) => (
                       <p key={`${handle.kind}-${handle.value}`} className="break-words text-muted">
-                        {handle.kind === "telegram" || handle.kind === "whatsapp" ? `${t.chat.channel[handle.kind]}: ` : ""}
-                        {handle.value}
+                        {handle.kind === "livechat"
+                          ? t.chat.channel.livechat
+                          : `${handle.kind === "telegram" || handle.kind === "whatsapp" ? `${t.chat.channel[handle.kind]}: ` : ""}${handle.value}`}
                       </p>
                     ))}
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="-ml-2 flex flex-wrap gap-0.5">
                     <ContactPicker
                       ws={ws}
                       locale={workspace.locale}
                       onPick={(contactId) => save({ contactId })}
                       trigger={
-                        <Button size="sm" disabled={update.isPending}>
+                        <Button variant="ghost" tone="muted" size="sm" className="h-7" disabled={update.isPending}>
                           {t.contact.change}
                         </Button>
                       }
                     />
                     <Button
-                      variant="ghost"
+                      variant="ghost" tone="muted"
                       size="sm"
+                      className="h-7"
                       disabled={update.isPending}
                       aria-label={fill(t.contact.unlinkLabel, { name: contact.name })}
                       onClick={() => void save({ contactId: null }).catch(() => undefined)}
@@ -285,14 +334,14 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-start gap-2">
-                  <p className="text-sm text-muted">{t.lead.noContact}</p>
+                <div className="flex flex-col items-start gap-1 py-0.5">
+                  <p className="sr-only">{t.lead.noContact}</p>
                   <ContactPicker
                     ws={ws}
                     locale={workspace.locale}
                     onPick={(contactId) => save({ contactId })}
                     trigger={
-                      <Button size="sm" icon={<UserRoundPlus aria-hidden />}>
+                      <Button variant="ghost" tone="muted" size="sm" className="-ml-2" icon={<UserRoundPlus aria-hidden />}>
                         {t.contact.link}
                       </Button>
                     }
@@ -303,9 +352,9 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
 
             <CompanyBlock ws={ws} locale={workspace.locale} company={company} disabled={update.isPending} onChange={(companyId) => save({ companyId })} />
 
-            <div className="flex flex-col gap-1">
-              <h2 className="text-xs text-muted">{t.lead.tags}</h2>
-              <div className="flex flex-wrap items-center gap-1">
+            <div className={cn(propRow, "items-start")}>
+              <h2 className={propLabel}>{t.lead.tags}</h2>
+              <div className="flex flex-wrap items-center gap-1 py-1">
                 {tags.map((tag) => (
                   <Tag
                     key={tag.id}
@@ -321,14 +370,13 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
                   selectedIds={tagIds}
                   onChange={saveTags}
                   trigger={
-                    <Button variant="ghost" size="sm" icon={<Plus aria-hidden />}>
+                    <Button variant="ghost" tone="muted" size="sm" className="h-6 px-1.5" icon={<Plus aria-hidden />}>
                       {t.tags.add}
                     </Button>
                   }
                 />
               </div>
             </div>
-
           </div>
 
           <CustomFields
@@ -340,16 +388,16 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
             onSave={(patch) => save({ custom: patch })}
           />
 
-          <div className="px-2 py-1">
-            <h2 className="text-xs text-muted">{t.lead.created}</h2>
-            <p className="text-sm text-fg">
+          <div className={cn(propRow, "mt-1 border-t pt-2")}>
+            <h2 className={propLabel}>{t.lead.created}</h2>
+            <p className="py-1.5 text-sm text-muted">
               <time dateTime={lead.createdAt}>{formatDateTime(lead.createdAt, workspace.locale, workspace.timezone, workspace.dateFormat)}</time>
             </p>
           </div>
         </section>
 
         <section aria-label={t.lead.feed} className="flex min-h-96 min-w-0 flex-col lg:min-h-0">
-          <div className="flex-1 overflow-y-auto p-4">
+          <div className="flex-1 overflow-y-auto bg-surface px-4 py-5 md:px-6">
             {feed.isPending ? (
               <div aria-busy className="flex flex-col gap-3">
                 <Skeleton className="h-12 w-2/3" />
@@ -372,7 +420,15 @@ export function LeadScreen({ ws, leadId }: { ws: string; leadId: Id }) {
             />
           ) : null}
           <Composer
+            ws={ws}
+            contactName={conversation?.contactName ?? contact?.name}
+            chatNotice={windowNotice(conversation, now, t)}
             onSend={conversationId ? (body) => send.mutateAsync({ body, clientToken: crypto.randomUUID() }) : undefined}
+            onAttach={
+              conversation && ATTACHMENT_CHANNELS.includes(conversation.channel.kind)
+                ? (file, caption) => attach.mutateAsync({ file, caption, clientToken: crypto.randomUUID() })
+                : undefined
+            }
             onNote={(body) => addNote.mutateAsync(body)}
           />
         </section>

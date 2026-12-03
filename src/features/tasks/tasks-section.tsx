@@ -35,12 +35,12 @@ export function TasksSection({
   };
 
   return (
-    <section aria-labelledby={headingId} className={cn("flex flex-col gap-2", variant === "panel" && "px-2 py-1")}>
+    <section aria-labelledby={headingId} className={cn("flex flex-col gap-2", variant === "panel" && "mt-2 border-t px-2 pt-3")}>
       <div className="flex min-h-8 items-center justify-between gap-2">
-        <h2 id={headingId} className={variant === "panel" ? "text-xs text-muted" : "text-sm font-semibold text-fg"}>
+        <h2 id={headingId} className="text-sm font-semibold text-fg">
           {t.tasks.open}
         </h2>
-        <Button ref={addRef} variant="ghost" size="sm" icon={<CalendarPlus aria-hidden />} onClick={() => setAdding(true)}>
+        <Button ref={addRef} variant="ghost" tone="muted" size="sm" icon={<CalendarPlus aria-hidden />} onClick={() => setAdding(true)}>
           {t.tasks.add}
         </Button>
       </div>

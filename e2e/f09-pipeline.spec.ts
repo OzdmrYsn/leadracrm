@@ -1,4 +1,4 @@
-import { card, column, expect, fill, gotoBoard, id, STAGE, t, test, WS } from "./support";
+import { card, column, expect, expectNoA11yViolations, fill, gotoBoard, id, STAGE, t, test, WS } from "./support";
 import type { Page } from "@playwright/test";
 
 const stageNames = { incoming: "Gelen talepler", open: ["Bir"], won: "Kazanıldı", lost: "Kaybedildi" };
@@ -11,7 +11,7 @@ async function openEdit(page: Page) {
   return dialog;
 }
 
-const columnNames = (page: Page) => page.getByRole("region").getByRole("heading", { level: 3 }).allTextContents();
+const columnNames = (page: Page) => page.getByRole("region").getByRole("heading", { level: 2 }).allTextContents();
 
 test.describe("F09 pipeline ve aşamaları kur", () => {
   test("F09-H1 yeni pipeline oluşturulur, panosu açılır ve eklenen lead o pipeline'a düşer", async ({ page, api }) => {
@@ -20,12 +20,21 @@ test.describe("F09 pipeline ve aşamaları kur", () => {
     await page.getByRole("menuitem", { name: t.pipeline.create }).click();
     const dialog = page.getByRole("dialog", { name: t.pipeline.create });
     await dialog.getByLabel(t.pipeline.name).fill("Bayi satışları");
+    // Hazır ara aşama yoktur: aşamasız pano oluşturulamaz, aşamaları kullanıcı yazar.
+    await dialog.getByRole("button", { name: t.pipeline.createSubmit }).click();
+    await expect(dialog.getByText(t.pipeline.setup.needStage)).toBeVisible();
+    const newStage = dialog.getByRole("textbox", { name: t.pipeline.setup.newLabel });
+    await newStage.fill("Numune");
+    await newStage.press("Enter");
+    // Ekle'ye basılmadan kutuda bırakılan ad da sayılır.
+    await newStage.fill("Sipariş");
+    await expectNoA11yViolations(page);
     await dialog.getByRole("button", { name: t.pipeline.createSubmit }).click();
     await expect(dialog).toBeHidden();
 
     await expect(page.getByRole("heading", { name: "Bayi satışları", level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/\?p=/);
-    expect(await columnNames(page)).toEqual(t.pipeline.defaultStages.open);
+    expect(await columnNames(page)).toEqual(["Numune", "Sipariş"]);
     await expect(page.getByRole("article")).toHaveCount(0);
 
     // Boş panoda iki "Lead ekle" düğmesi vardır: başlıkta ve boş durumda.
@@ -33,7 +42,7 @@ test.describe("F09 pipeline ve aşamaları kur", () => {
     const leadDialog = page.getByRole("dialog", { name: t.newLead.title });
     await leadDialog.getByLabel(t.newLead.name).fill("Bayi siparişi");
     await leadDialog.getByRole("button", { name: t.newLead.submit }).click();
-    await expect(card(column(page, t.pipeline.defaultStages.open[0]), "Bayi siparişi")).toBeVisible();
+    await expect(card(column(page, "Numune"), "Bayi siparişi")).toBeVisible();
 
     const session = await api.get("/session");
     const created = session.pipelines.find((pipeline: { name: string }) => pipeline.name === "Bayi satışları");
@@ -86,7 +95,7 @@ test.describe("F09 pipeline ve aşamaları kur", () => {
   });
 
   test("F09-H3 pipeline listede yukarı ve aşağı taşınır; ana pipeline başta kalır", async ({ page, api }) => {
-    for (const name of ["Bayi", "İhracat"]) expect((await api.post("/pipelines", { name, stageNames: t.pipeline.defaultStages })).status).toBe(201);
+    for (const name of ["Bayi", "İhracat"]) expect((await api.post("/pipelines", { name, stageNames: { ...t.pipeline.defaultStages, open: ["Görüşme"] } })).status).toBe(201);
     const names = async () => ((await api.get("/session")).pipelines as Array<{ name: string }>).map((pipeline) => pipeline.name);
     expect(await names()).toEqual(["Satış", "Bayi", "İhracat"]);
 

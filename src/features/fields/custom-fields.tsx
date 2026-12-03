@@ -3,9 +3,11 @@
 import { useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Settings2 } from "lucide-react";
 import { InlineField } from "@/components/app/inline-field";
+import { propLabel, propRow } from "@/components/app/record";
+import { cn } from "@/components/ui/cn";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
-import { Input } from "@/components/ui/field";
+import { DateInput } from "@/components/ui/date-input";
 import { Popover } from "@/components/ui/overlay";
 import { Select } from "@/components/ui/select";
 import { Checkbox, Switch } from "@/components/ui/toggle";
@@ -83,8 +85,8 @@ function FieldValue({ field, value, locale, onSave }: ValueProps) {
 
   if (field.type === "checkbox") {
     return (
-      <label className="flex items-center justify-between gap-3 px-2 py-1 text-sm text-fg">
-        {field.name}
+      <label className={cn(propRow, "cursor-pointer hover:bg-surface-strong")}>
+        <span className={propLabel}>{field.name}</span>
         <Switch checked={value === true} onCheckedChange={(checked) => quiet(onSave(checked))} />
       </label>
     );
@@ -92,15 +94,19 @@ function FieldValue({ field, value, locale, onSave }: ValueProps) {
 
   if (field.type === "date") {
     return (
-      <div className="flex flex-col gap-1 px-2 py-1">
-        <label htmlFor={id} className="text-xs text-muted">
+      <div className={propRow}>
+        <label htmlFor={id} className={propLabel}>
           {field.name}
         </label>
-        <Input
+        <DateInput
           id={id}
-          type="date"
+          variant="ghost"
+          pickLabel={t.common.pickDate}
           value={typeof value === "string" ? value : ""}
-          onChange={(event) => quiet(onSave(event.target.value === "" ? null : event.target.value))}
+          onChange={(day) => {
+            // Yazı henüz tam bir gün değilse kaydedilmez; boşaltmak alanı temizler.
+            if (day !== null) quiet(onSave(day === "" ? null : day));
+          }}
         />
       </div>
     );
@@ -108,11 +114,12 @@ function FieldValue({ field, value, locale, onSave }: ValueProps) {
 
   if (field.type === "select") {
     return (
-      <div className="flex flex-col gap-1 px-2 py-1">
-        <label htmlFor={id} className="text-xs text-muted">
+      <div className={propRow}>
+        <label htmlFor={id} className={propLabel}>
           {field.name}
         </label>
         <Select
+          variant="ghost"
           id={id}
           value={typeof value === "string" ? value : NONE}
           onValueChange={(next) => quiet(onSave(next === NONE ? null : next))}
@@ -148,8 +155,8 @@ function MultiSelectValue({ field, value, onSave }: Omit<ValueProps, "locale">) 
   }
 
   return (
-    <div className="flex flex-col gap-1 px-2 py-1">
-      <span id={`${id}-label`} className="text-xs text-muted">
+    <div className={propRow}>
+      <span id={`${id}-label`} className={propLabel}>
         {field.name}
       </span>
       <Popover
@@ -159,7 +166,7 @@ function MultiSelectValue({ field, value, onSave }: Omit<ValueProps, "locale">) 
             type="button"
             aria-label={fill(t.fields.choose, { name: field.name })}
             aria-describedby={`${id}-label`}
-            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-md border border-border-input bg-bg px-3 py-2 text-left text-sm text-fg transition-colors hover:border-fg"
+            className="flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm text-fg transition-colors hover:bg-surface-strong"
           >
             <span className={labels.length > 0 ? "min-w-0 break-words" : "text-muted"}>{labels.length > 0 ? labels.join(", ") : t.fields.notSet}</span>
             <ChevronDown aria-hidden className="size-4 shrink-0 text-muted" />
@@ -203,11 +210,11 @@ export function CustomFields({
   const manageRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <section aria-label={t.fields.title} className="flex flex-col gap-1 border-t pt-2">
+    <section aria-label={t.fields.title} className="mt-2 flex flex-col gap-1 border-t pt-3">
       <div className="flex min-h-8 items-center justify-between gap-2 px-2">
-        <h2 className="text-xs font-medium text-muted">{t.fields.title}</h2>
+        <h2 className="text-sm font-semibold text-fg">{t.fields.title}</h2>
         {canManage ? (
-          <Button ref={manageRef} variant="ghost" size="sm" icon={<Settings2 aria-hidden />} onClick={() => setManaging(true)}>
+          <Button ref={manageRef} variant="ghost" tone="muted" size="sm" icon={<Settings2 aria-hidden />} onClick={() => setManaging(true)}>
             {t.fields.manage}
           </Button>
         ) : null}

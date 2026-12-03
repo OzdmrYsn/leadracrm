@@ -1,11 +1,10 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { LoaderCircle, Plus } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/feedback";
-import { Input } from "@/components/ui/field";
+import { SearchInput } from "@/components/ui/field";
 import { Popover } from "@/components/ui/overlay";
 import { useI18n } from "@/i18n";
 import { errorText } from "@/lib/errors";
@@ -79,40 +78,54 @@ export function SearchPicker({
       <label htmlFor={id} className="sr-only">
         {searchLabel}
       </label>
-      <Input id={id} type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={placeholder} maxLength={255} />
+      <SearchInput id={id} value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={placeholder} maxLength={255} />
       {error ? (
         <p role="alert" className="text-xs text-danger">
           {error}
         </p>
       ) : null}
       {loading ? (
-        <Spinner label={t.common.loading} />
+        <div className="px-1 py-1">
+          <Spinner label={t.common.loading} />
+        </div>
       ) : items.length > 0 ? (
-        <ul className="flex max-h-56 flex-col gap-1 overflow-y-auto">
+        // Seçenekler menü öğeleri gibi: tam genişlik satır, üstüne gelince gri.
+        <ul className="-mx-1.5 flex max-h-64 flex-col overflow-y-auto">
           {items.map((item) => (
             <li key={item.id}>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void run(() => onPick(item.id))}
-                className="flex w-full items-center gap-2 rounded-sm px-1 py-1 text-left transition-colors hover:bg-surface disabled:opacity-50"
+                className="flex min-h-10 w-full items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-surface-strong disabled:opacity-50"
               >
                 <Avatar name={item.title} size="sm" locale={locale} decorative />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm text-fg">{item.title}</span>
-                  {item.subtitle ? <span className="block truncate text-xs text-muted">{item.subtitle}</span> : null}
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium text-fg">{item.title}</span>
+                  {item.subtitle ? <span className="truncate text-xs text-muted">{item.subtitle}</span> : null}
                 </span>
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">{name ? noMatch : hint}</p>
+        <p className="px-1 text-sm text-muted">{name ? noMatch : hint}</p>
       )}
       {onCreate && name ? (
-        <Button size="sm" icon={<Plus aria-hidden />} loading={busy} onClick={() => void run(async () => onPick(await onCreate(name)))}>
-          <span className="truncate">{createLabel}</span>
-        </Button>
+        <div className="-mx-3 -mb-3 border-t p-1.5">
+          <button
+            type="button"
+            disabled={busy}
+            aria-busy={busy || undefined}
+            onClick={() => void run(async () => onPick(await onCreate(name)))}
+            className="flex h-9 w-full items-center gap-2.5 rounded-md px-1.5 text-left text-sm font-medium text-fg transition-colors hover:bg-surface-strong disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-pill bg-accent-soft text-accent">
+              {busy ? <LoaderCircle className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+            </span>
+            <span className="truncate">{createLabel}</span>
+          </button>
+        </div>
       ) : null}
     </Popover>
   );

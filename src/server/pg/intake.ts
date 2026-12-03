@@ -5,7 +5,7 @@ import { isDay } from "@/lib/dates";
 import { parseMoney } from "@/lib/format";
 import { LEAD_COLUMN_ALIASES, LEAD_SLOTS } from "@/lib/lead-columns";
 import { fold } from "@/lib/text";
-import type { CustomField, CustomValues, Id, Intake, IntakeInput } from "@/lib/types";
+import type { CustomField, CustomValues, Id, Intake, IntakeInput, PublicWebForm, WebForm } from "@/lib/types";
 import { asService, type Tx } from "../db";
 import { DataError, isUuid, notFound } from "../errors";
 import { fireAutomations } from "./automations";
@@ -14,16 +14,18 @@ import { findStage } from "./shared";
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
+/** Web formunun açık kimliği: tahmin edilemez ama gizli değil (sayfanın adresidir). */
+const newPublicId = () => randomBytes(16).toString("base64url");
 
 /* ---------- tanımlar (yalnız yönetici yazar) ---------- */
 
 async function rows(ctx: Ctx, where: ReturnType<Ctx["sql"]>): Promise<Intake[]> {
   // token_hash bilerek seçilmez: gizli adresin özeti bile istemciye gitmez.
-  const list = await ctx.sql<Intake[]>`
-    select id, name, kind, provider, pipeline_id, stage_id, tag_id, is_active, last_received_at, last_error, created_at
+  const list = await ctx.sql<Array<Omit<Intake, "form"> & { form: WebForm | Record<string, never> }>>`
+    select id, name, kind, provider, pipeline_id, stage_id, tag_id, is_active, last_received_at, last_error, created_at, public_id, form
     from lead_intakes where workspace_id = ${ctx.ws.id} ${where}
     order by created_at, id`;
-  return list.map((row) => ({ ...row }));
+  return list.map((row) => ({ ...row, form: row.kind === "form" ? (row.form as WebForm) : null }));
 }
 
 async function findIntake(ctx: Ctx, intakeId: Id): Promise<Intake> {
@@ -63,20 +65,41 @@ export function createIntake(ws: string, input: IntakeInput): Promise<{ intake: 
   return inWorkspace(ws, async (ctx) => {
     requireAdmin(ctx);
     const stage = await checkTarget(ctx, input.stageId, input.tagId);
+    const isForm = input.kind === "form";
+    if (isForm !== Boolean(input.form)) throw new DataError(422, "validation", "form is required for kind form only");
+    if (input.form) await checkForm(ctx, input.form);
     const token = newToken();
+    const provider = isForm ? "web_form" : (input.provider ?? input.kind);
     const [created] = await ctx.sql<Array<{ id: Id }>>`
-      insert into lead_intakes (workspace_id, name, kind, provider, pipeline_id, stage_id, tag_id, token_hash, created_by)
-      values (${ctx.ws.id}, ${input.name.trim()}, ${input.kind}, ${input.provider ?? input.kind}, ${stage.pipelineId}, ${stage.id}, ${input.tagId ?? null}, ${hashToken(token)}, ${ctx.user.id})
+      insert into lead_intakes (workspace_id, name, kind, provider, pipeline_id, stage_id, tag_id, token_hash, public_id, form, created_by)
+      values (${ctx.ws.id}, ${input.name.trim()}, ${input.kind}, ${provider}, ${stage.pipelineId}, ${stage.id}, ${input.tagId ?? null}, ${hashToken(token)},
+              ${isForm ? newPublicId() : null}, ${ctx.sql.json(input.form ?? {})}, ${ctx.user.id})
       returning id`;
     return { intake: await findIntake(ctx, created.id), token };
   });
 }
 
-export function updateIntake(ws: string, intakeId: Id, input: { name?: string; stageId?: Id; tagId?: Id | null; isActive?: boolean }): Promise<Intake> {
+/** Formdaki özel alanlar bu çalışma alanının lead alanları olmalı; çoklu seçim formda sorulmaz. */
+async function checkForm(ctx: Ctx, form: WebForm) {
+  const ids = form.fields.filter((field) => field.key.startsWith("custom:")).map((field) => field.key.slice("custom:".length));
+  if (ids.length === 0) return;
+  if (!ids.every(isUuid)) throw notFound("field");
+  const found = await ctx.sql<Array<{ id: Id; type: string }>>`
+    select id, type from custom_fields where workspace_id = ${ctx.ws.id} and entity_type = 'lead' and id = any(${ids}::uuid[])`;
+  if (found.length !== ids.length) throw notFound("field");
+  if (found.some((field) => field.type === "multiselect")) throw new DataError(422, "validation", "multiselect fields cannot be asked in a form");
+}
+
+export function updateIntake(ws: string, intakeId: Id, input: { name?: string; stageId?: Id; tagId?: Id | null; isActive?: boolean; form?: WebForm }): Promise<Intake> {
   return inWorkspace(ws, async (ctx) => {
     requireAdmin(ctx);
     const intake = await findIntake(ctx, intakeId);
     const stage = await checkTarget(ctx, input.stageId ?? intake.stageId, input.tagId);
+    if (input.form) {
+      if (intake.kind !== "form") throw new DataError(422, "validation", "only web forms have a form definition");
+      await checkForm(ctx, input.form);
+      await ctx.sql`update lead_intakes set form = ${ctx.sql.json(input.form)} where id = ${intake.id}`;
+    }
     await ctx.sql`
       update lead_intakes set
         name = ${input.name !== undefined ? input.name.trim() : intake.name},
@@ -105,6 +128,95 @@ export function deleteIntake(ws: string, intakeId: Id): Promise<void> {
     requireAdmin(ctx);
     const intake = await findIntake(ctx, intakeId);
     await ctx.sql`delete from lead_intakes where id = ${intake.id}`;
+  });
+}
+
+/* ---------- web formu: barındırılan sayfa ve gönderim (herkese açık, sunucu rolü) ---------- */
+
+type FormRow = { id: Id; name: string; form: WebForm; isActive: boolean; workspaceId: Id; workspaceName: string };
+
+const STANDARD_TYPES = { contact: "text", phone: "tel", email: "email", company: "text", message: "textarea" } as const;
+const CUSTOM_TYPES: Record<string, PublicWebForm["fields"][number]["type"]> = { text: "text", url: "url", numeric: "number", date: "date", select: "select", checkbox: "checkbox" };
+
+async function formRow(sql: Tx, publicId: string): Promise<FormRow | null> {
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(publicId)) return null;
+  const [row] = await sql<FormRow[]>`
+    select i.id, i.name, i.form, i.is_active, w.id as workspace_id, w.name as workspace_name
+    from lead_intakes i join workspaces w on w.id = i.workspace_id
+    where i.public_id = ${publicId} and i.kind = 'form'`;
+  return row ?? null;
+}
+
+/** Sayfada çizilecek form. Bulunamazsa null; kapalıysa isActive false (sayfa "şu an yanıt almıyor" der). */
+export function publicForm(publicId: string): Promise<PublicWebForm | null> {
+  return asService(async (sql) => {
+    const row = await formRow(sql, publicId);
+    if (!row) return null;
+    const fields = await leadFields(sql, row.workspaceId);
+    return {
+      title: row.form.title || row.name,
+      intro: row.form.intro,
+      submitLabel: row.form.submitLabel,
+      successMessage: row.form.successMessage,
+      workspaceName: row.workspaceName,
+      isActive: row.isActive,
+      // Silinmiş ya da çoklu seçime dönmüş özel alan formdan sessizce düşer.
+      fields: row.form.fields.flatMap((field) => {
+        if (!field.key.startsWith("custom:")) return [{ ...field, type: STANDARD_TYPES[field.key as keyof typeof STANDARD_TYPES] }];
+        const custom = fields.find((item) => item.id === field.key.slice("custom:".length));
+        const type = custom ? CUSTOM_TYPES[custom.type] : undefined;
+        if (!custom || !type) return [];
+        return [{ ...field, type, ...(type === "select" ? { options: custom.options.map((option) => option.label) } : {}) }];
+      }),
+    };
+  });
+}
+
+/** Kişi bilgilerinin anahtar adları: lead alma kapısının tanıdığı adlardır (lead-columns.ts). */
+const SLOT_KEYS = { contact: "ad soyad", phone: "telefon", email: "e-posta", company: "şirket" } as const;
+
+/**
+ * Formdan gelen gönderimi lead'e çevirir. Zorunlu alanlar ve biçimler burada da denetlenir (sayfadaki denetim atlanabilir).
+ * Aynı gönderim kimliği ikinci kez gelirse (ağ yeniden denemesi) yeni lead açılmaz.
+ */
+export function submitForm(publicId: string, input: { values: Record<string, string | boolean>; submissionId: string }): Promise<{ created: boolean }> {
+  return asService(async (sql) => {
+    const row = await formRow(sql, publicId);
+    if (!row) throw notFound("form");
+    if (!row.isActive) throw new DataError(410, "form_closed", "this form is not accepting responses");
+    const definition = await publicFormFields(sql, row);
+    const payload: Record<string, string> = {};
+    const problems: Record<string, string> = {};
+    for (const field of definition) {
+      const raw = input.values[field.key];
+      const text = typeof raw === "boolean" ? (raw ? "evet" : "") : (raw ?? "").trim();
+      if (text === "") {
+        if (field.required) problems[field.key] = "required";
+        continue;
+      }
+      if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) problems[field.key] = "email";
+      else if (field.type === "tel" && !/^\+?[\d\s()-]{5,20}$/.test(text)) problems[field.key] = "phone";
+      else if (field.type === "select" && !field.options?.includes(text)) problems[field.key] = "option";
+      const key = field.key in SLOT_KEYS ? SLOT_KEYS[field.key as keyof typeof SLOT_KEYS] : field.key === "message" ? field.label : field.customName;
+      if (key) payload[key] = text;
+    }
+    if (Object.keys(problems).length > 0) throw new DataError(422, "validation", "some fields are missing or invalid", problems);
+    if (Object.keys(payload).length === 0) throw new DataError(422, "validation", "the form is empty");
+    const result = await ingest(sql, sql`i.id = ${row.id}`, { externalId: `form:${input.submissionId}`, values: payload });
+    return { created: result.created };
+  });
+}
+
+type ResolvedField = { key: string; label: string; required: boolean; type: string; customName?: string; options?: string[] };
+
+async function publicFormFields(sql: Tx, row: FormRow): Promise<ResolvedField[]> {
+  const fields = await leadFields(sql, row.workspaceId);
+  return row.form.fields.flatMap((field): ResolvedField[] => {
+    if (!field.key.startsWith("custom:")) return [{ ...field, type: STANDARD_TYPES[field.key as keyof typeof STANDARD_TYPES] }];
+    const custom = fields.find((item) => item.id === field.key.slice("custom:".length));
+    const type = custom ? CUSTOM_TYPES[custom.type] : undefined;
+    if (!custom || !type) return [];
+    return [{ ...field, type, customName: custom.name, options: type === "select" ? custom.options.map((option) => option.label) : undefined }];
   });
 }
 

@@ -4,7 +4,7 @@ import type { Board, BulkAction, BulkResult, CreateLeadInput, FeedItem, Id, Lead
 import type { Tx } from "../db";
 import { DataError, isUuid, notFound } from "../errors";
 import { fireAutomations } from "./automations";
-import { applyCustom } from "./custom";
+import { applyCustom, checkRequiredFields } from "./custom";
 import { subscriptionOf } from "./billing";
 import { checkUser, handoff, inWorkspace, listUsers, logEvent, requireAdmin, workspaceOf, type Ctx } from "./ctx";
 import { FULL_RIGHTS, requireAdd, requireCan } from "./rights";
@@ -233,6 +233,8 @@ async function applyLeadUpdate(ctx: Ctx, leadId: Id, input: UpdateLeadInput): Pr
       stageEvent = { type: "lead_accepted", from: null, to: to.name };
     } else {
       stageEvent = { type: "stage_changed", from: from.name, to: to.name };
+      // Yeni gelen talebi kabul etmek bilgi istemez; zorunlu alanlar ilerleyen lead'de denetlenir.
+      await checkRequiredFields(ctx, to.id, custom);
     }
   }
 

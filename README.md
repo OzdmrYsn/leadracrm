@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/tanitim.png" alt="LeadraCRM tanıtım sayfası: “Satış panonuzu kendi elinizle kurun” başlığı ve altında dokunulabilir örnek pano" width="100%">
+  <img src="docs/screenshots/tanitim.png" alt="LeadraCRM tanıtım sayfası: kanal simgelerinin altında “Her mesaj bir satışa dönüşsün” başlığı, iki düğme ve gelen kutusunu gösteren ürün turu" width="100%">
 </p>
 
 # LeadraCRM
@@ -8,7 +8,7 @@
 
 LeadraCRM küçük satış ekipleri içindir: gelen talepleri tek panoda toplar, kimin neyle ilgilendiğini gösterir, yapılacakları hatırlatır ve hangi işin nerede takıldığını raporlar.
 
-> **Durum: erken sürüm.** Uygulama kendi bilgisayarınızda uçtan uca çalışır ve 304 uçtan uca testle denetlenir. Kayıt ve giriş, kullanıcı daveti, abonelik ve koltuk, Telegram kanalı kuruludur; ancak e-posta gönderimi, ödeme ve Telegram yalnız yerel taklitlere karşı denenmiştir, gerçek hizmetlerle doğrulanmamıştır. Diğer mesajlaşma kanalları henüz yoktur. Ayrıntı için [Durum](#durum) bölümüne bakın.
+> **Durum: erken sürüm.** Uygulama kendi bilgisayarınızda uçtan uca çalışır ve uçtan uca testlerle denetlenir. Kayıt ve giriş, kullanıcı daveti, abonelik ve koltuk, mesajlaşma kanalları (WhatsApp Business, Instagram, Messenger, Telegram, Viber) ve site sohbet penceresi kuruludur; ancak e-posta gönderimi, ödeme ve bütün mesajlaşma kanalları yalnız yerel taklitlere karşı denenmiştir, gerçek hizmetlerle doğrulanmamıştır. TikTok, SMS ve e-posta kutusu henüz yoktur. Ayrıntı için [Durum](#durum) bölümüne bakın.
 
 ## İçindekiler
 
@@ -31,13 +31,17 @@ Aşağıdaki görüntülerin tamamı uygulamanın kendisinden, depodaki örnek v
 
 ### Bugün
 
-Uygulama sizi günün özetiyle karşılar: yoldaki satışın tutarı, son yedi günün yeni ve kazanılan lead'leri, satış hattınız (üstündeki renk şeridi her aşamanın tutardaki payını gösterir), bugünün ve geciken görevleriniz, yanıt bekleyen konuşmalar.
+Uygulama sizi günün özetiyle karşılar: son yedi günün yeni ve kazanılan lead'leri, satış hattınız ve yoldaki satışın tutarı, bugünün ve geciken görevleriniz, yanıt bekleyen konuşmalar. Satış hattı aşamaların renginde yumuşak karolarla çizilir; her karonun genişliği aşamadaki tutarla orantılıdır. Yeni bir çalışma alanında yönetici burada beş adımlık bir kurulum listesi görür (panoyu kur, kaynak bağla, ilk lead, hazır otomasyon, ekibi davet et); adımlar yapıldıkça kendiliğinden işaretlenir.
 
-![Bugün ekranı: selamlama, üç özet rakam, satış hattı, görevler ve yanıt bekleyenler](docs/screenshots/bugun.png)
+![Bugün ekranı: selamlama, iki özet rakam, karolardan bir satış hattı, görevler ve yanıt bekleyenler](docs/screenshots/bugun.png)
 
 ### Pano
 
-Satış hattınız sütunlar hâlinde durur. Her aşamanın başlığında lead sayısı ve toplam tutar yazar; altındaki ince çizgi aşamanın rengindedir. Kartta kişi, şirket, son mesaj, etiketler, tutar ve sorumlu bir bakışta görünür.
+Satış hattınız sütunlar hâlinde durur. Panonun başındaki karo şeridi her aşamanın lead sayısını ve tutarını gösterir; bir karoya basınca o sütuna gidilir. Her sütunun başında aşamanın renginde ince bir çizgi vardır.
+
+Panoya hazır aşama konmaz. Her panoda yalnız üç sabit aşama bulunur: Gelen talepler, Kazanıldı ve Kaybedildi. Aradaki adımları siz yazarsınız: yeni bir hesapta ya da yeni bir panoda "Panonuzu kurun" bölümü açılır, satışınızın adımlarını sırasıyla yazıp dizersiniz ve her adım bir sütun olur.
+
+Kartta neyin görüneceğini de pano başına siz seçersiniz. Pano menüsündeki "Kartta görünenler" penceresinde kişi adı, şirket, telefon, e-posta, tutar, etiketler, sorumlu, kaynak, görev uyarısı, son mesaj, son hareket zamanı, açılış tarihi ve kendi alanlarınız arasından seçim yapılır; yandaki önizleme panodaki ilk kartı seçiminizle gösterir. Kapattığınız bilgi kayıtta durur, yalnız kartta gösterilmez.
 
 - Kartı sürükleyerek ya da kart menüsünden (klavyeyle de) başka aşamaya taşırsınız.
 - İlk aşamanın başındaki "Hızlı ekle" ile panodan ayrılmadan lead açarsınız.
@@ -46,19 +50,24 @@ Satış hattınız sütunlar hâlinde durur. Her aşamanın başlığında lead 
 - Hazır süzgeçler (Benim, Görevsiz, Okunmamış), özel süzgeç (sorumlu, aşama, tarih, etiket) ve kayıtlı süzgeçler vardır.
 - Görevi olmayan lead kartında uyarı çıkar.
 
-![Pano: açık zeminde renkli çizgili aşama başlıkları ve lead kartları](docs/screenshots/pano.png)
+![Pano: üstte aşamaların pastel karolardan şeridi, altında sütunlar ve gölgeli lead kartları](docs/screenshots/pano.png)
+
+![Pano kurulumu: sabit aşamalar kilitli, aradaki üç adım kullanıcının yazdığı sırayla](docs/screenshots/pano-kurulumu.png)
+
+![Kartta görünenler penceresi: gruplu onay kutuları ve canlı kart önizlemesi](docs/screenshots/kartta-gorunenler.png)
 
 Bir lead "Kazanıldı"ya taşındığında pano bunu kutlar: renkli parçalar düşer, üstte lead'in adı ve tutarı belirir. Hareketi azaltmayı seçen kullanıcılarda yalnız şerit görünür.
 
-![Kazanılan satış kutlaması: üstte “Kazanıldı · Mutfak yenileme · ₺64.000” şeridi ve düşen renkli parçalar](docs/screenshots/kutlama.png)
+![Kazanılan satış kutlaması: üstte lacivert bir kutuda “Kazanıldı”, “Mutfak yenileme” ve “₺64.000”, panonun üstünde düşen renkli parçalar](docs/screenshots/kutlama.png)
 
 ### Lead kartı
 
-Solda lead'in bilgileri, sağda o lead'le ilgili her şeyin akışı durur.
+Solda lead'in bilgileri, sağda o lead'le ilgili her şeyin akışı durur. Üstteki aşama şeridi lead'in nerede olduğunu gösterir: geçilen aşamalar işaretli, bulunulan aşama çerçeveli, sıradaki aşamada "Buraya taşı" yazar.
 
 - Ad, tutar, aşama ve sorumlu yerinde düzenlenir.
 - Kişi ve şirket bağlanır ya da ayrılır; renkli etiketler eklenir.
-- Kendi tanımladığınız özel alanlar (metin, sayı, seçim, çoklu seçim, tarih, onay kutusu, bağlantı) burada görünür.
+- Kendi tanımladığınız özel alanlar (metin, sayı, seçim, çoklu seçim, tarih, onay kutusu, bağlantı) burada görünür. Tarihler gg.aa.yyyy yazılır.
+- Bir alanı belirli aşamalar için zorunlu yapabilirsiniz: alan boşken lead o aşamaya taşınmaz ve hangi alanın eksik olduğu söylenir. Yeni talebi kabul etmek alan istemez.
 - Akışta mesajlar, notlar, görevler ve aşama değişiklikleri tarih sırasıyla yer alır.
 - Silinen lead geri alınabilir; kaybedilen lead için kayıp nedeni seçilir.
 
@@ -72,9 +81,9 @@ Aynı lead'lerin tablo görünümü. Sıralar, süzer, birden çok lead seçip t
 
 ### Gelen kutusu
 
-Bütün konuşmalar tek listede. Konuşmayı bir ekip üyesine atar, kapatır, ilgili lead'i açarsınız. Aynı konuşmaya lead kartından da yazılır.
+Bütün konuşmalar tek listede. Konuşmayı bir ekip üyesine atar, kapatır, ilgili lead'i açarsınız. Aynı konuşmaya lead kartından da yazılır. Telegram ve WhatsApp konuşmalarına görsel ya da belge (PDF, Word, Excel; en çok 5 MB) eklenir; müşterinin gönderdiği görsel ve belgeler (Telegram, WhatsApp, Messenger, Instagram, Viber) de akışta önizlenir ve indirilir. Yöneticinin Ayarlar'da yazdığı sohbet şablonları yazma kutusundan eklenir; `{ad}`, `{temsilci}` gibi yer tutucular kendiliğinden dolar.
 
-> Görüntüdeki konuşmalar örnek veridir. Gerçek kanal bağlantısı henüz yapılmadığı için mesaj gönderme ve teslim durumları şimdilik taklittir.
+> Görüntüdeki konuşmalar örnek veridir. Telegram ve site sohbetinde gönderim gerçektir; örnek verideki diğer kanallar taklittir.
 
 ![Gelen kutusu: solda konuşma listesi, sağda seçili konuşmanın mesajları](docs/screenshots/gelen-kutusu.png)
 
@@ -86,11 +95,28 @@ Görevler gün, hafta ve ay görünümünde. Her görevin son tarihi, sorumlusu 
 
 ### Kaynaklar
 
-Lead'in nereden geleceğini buradan bağlarsınız. Bugün bağlanabilenler: **Google Sheets, Google Forms, Telegram (kendi botunuzun belirteciyle), Zapier, Make, n8n, kendi sisteminiz (gizli bir adrese veri gönderen her şey) ve dosyadan içe aktarma.** Her kaynak için lead'in düşeceği aşamayı ve eklenecek etiketi seçersiniz.
+Lead'in nereden geleceğini buradan bağlarsınız. Bugün bağlanabilenler: **Google Sheets, Google Forms, site sohbet düğmesi, web formu, Telegram (kendi botunuzun belirteciyle), Zapier, Make, n8n, kendi sisteminiz (gizli bir adrese veri gönderen her şey) ve dosyadan içe aktarma.** Her kaynak için lead'in düşeceği aşamayı ve eklenecek etiketi seçersiniz.
 
-Telegram'da bota yazan kişi gelen taleplere düşer, yanıt gelen kutusundan gider; gönderilemeyen mesajda neden yazar ve yeniden denenir. Diğer mesajlaşma kanalları (WhatsApp, Instagram, Messenger, TikTok, Viber, e-posta, SMS, site sohbeti) aynı ekranda "Sırada" başlığı altında listelenir; henüz bağlanamaz. (Aşağıdaki görüntü Telegram eklenmeden önce çekildi.)
+Telegram'da bota yazan kişi gelen taleplere düşer, yanıt gelen kutusundan gider; gönderilemeyen mesajda neden yazar ve yeniden denenir. WhatsApp Business numaranız kendi Meta uygulamanızın üç bilgisiyle (telefon numarası kimliği, kalıcı erişim anahtarı, uygulama gizli anahtarı) bağlanır; bağlanınca Meta paneline girilecek bildirim adresi ve doğrulama belirteci gösterilir. Gelen her bildirimin imzası denetlenir; iletildi ve okundu durumları mesajın altında görünür. Müşterinin son mesajının üstünden 24 saat geçtiyse yazma kutusu WhatsApp'ın bu kuralını hatırlatır. Instagram işletme hesabınız ve Facebook sayfanız (Messenger) aynı yoldan, sayfanın erişim anahtarı ve uygulamanın gizli anahtarıyla bağlanır; Meta'nın 24 saat kuralı bu kanallarda da yazma kutusunda hatırlatılır. Viber botunuz, Telegram gibi tek anahtarla bağlanır. TikTok, e-posta ve SMS aynı ekranda "Sırada" başlığı altında listelenir; henüz bağlanamaz.
 
-![Kaynaklar: bağlanabilen kaynakların renkli karoları](docs/screenshots/kaynaklar.png)
+![Kaynaklar: bağlı kaynaklar ve hemen bağlanabilecek kaynakların listesi](docs/screenshots/kaynaklar.png)
+
+#### Site sohbet düğmesi
+
+Sitenize tek satır kod eklersiniz; sağ altta bir sohbet düğmesi belirir. Ziyaretçi yazınca mesaj gelen kutunuza, kişi "Gelen talepler" sütununa düşer; yanıtınız aynı pencerede görünür ve ziyaretçi okuduğunda mesajınız "okundu" olur.
+
+- Pencerenin başlığını ve karşılama metnini siz yazarsınız; pencereyi kodu silmeden geçici olarak gizleyebilirsiniz.
+- Kodu eklemeden önce pencereyi bir önizleme sayfasında denersiniz.
+- Siteniz yoksa aynı pencereyi bir bağlantı olarak paylaşırsınız (sosyal medya profili, e-posta imzası).
+- Pencere sitenizde kendi çerçevesinde çalışır: sitenizin görünümünü bozmaz, sayfanızın içeriğini okumaz.
+
+> Yalnız bu bilgisayarda denendi; gerçek bir siteye eklenmesi için uygulamanın yayında olması gerekir. Dosya gönderme ve pencerenin yalnız belirli alan adlarında çalışması henüz yok.
+
+![Site sohbet penceresi: örnek bir sayfanın sağ altında açık pencere, ziyaretçinin mesajı ve ekibin yanıtı](docs/screenshots/site-sohbeti.png)
+
+#### Web formu
+
+Soruları, zorunlu olanları, lead'in düşeceği aşamayı ve etiketi seçersiniz; form kendi bağlantısıyla açılır ya da sitenize çerçeve koduyla eklenir. Dolduran kişi lead olur. Botlara karşı gizli bir tuzak alan, çok hızlı gönderim denetimi ve adres başına sınır vardır; aynı gönderim iki kez gelirse tek lead açılır.
 
 #### Google hesabıyla tablo bağlama
 
@@ -106,7 +132,7 @@ Uygulama yalnız sizin seçtiğiniz dosyaya erişim ister (`drive.file` izni); G
 
 ### Otomasyonlar
 
-Her aşamaya tetikleyici eklenir: lead o aşamada oluşturulduğunda ya da o aşamaya taşındığında görev eklenir, sorumlu belirlenir (belirli bir kişi ya da ekip içinde sırayla dağıtım), etiketler düzenlenir ya da lead başka aşamaya taşınır.
+Her aşamaya tetikleyici eklenir: lead o aşamada oluşturulduğunda ya da o aşamaya taşındığında görev eklenir, sorumlu belirlenir (belirli bir kişi ya da ekip içinde sırayla dağıtım), etiketler düzenlenir ya da lead başka aşamaya taşınır. Ekranın başındaki hazır tarifler (yeni talebe bir saat içinde dönüş, talepleri sırayla dağıtma, tekliften sonra takip, kazanılan satışa teşekkür) tetikleyici penceresini dolu açar.
 
 ![Otomasyonlar: her aşama için tetikleyici kutuları](docs/screenshots/otomasyonlar.png)
 
@@ -124,7 +150,7 @@ Kişi ve şirket listeleri sıralanır, süzülür, aranır. Her kişinin ve şi
 
 ### Ekip ve yetkiler
 
-Yönetici her üyenin rolünü ve grubunu belirler, üyeyi pasifleştirebilir. Çalışma alanı ayarlarında para birimi, saat dilimi, saat biçimi (12 ya da 24 saat) ve tarih biçimi seçilir. Yetkiler bir matristen verilir: her bölüm ve eylem için dört düzeyden biri seçilir (örneğin "yalnız kendi lead'lerini görsün"). Bu kurallar yalnız arayüzde değil, veritabanında da uygulanır. Yeni kullanıcı daveti, gerçek giriş sistemi bağlandığında açılacaktır.
+Yönetici her üyenin rolünü ve grubunu belirler, üyeyi pasifleştirebilir. Çalışma alanı ayarlarında para birimi, saat dilimi, saat biçimi (12 ya da 24 saat) ve tarih biçimi seçilir. Yetkiler bir matristen verilir: her bölüm ve eylem için dört düzeyden biri seçilir (örneğin "yalnız kendi lead'lerini görsün"). Bu kurallar yalnız arayüzde değil, veritabanında da uygulanır. Yeni kullanıcı e-postayla davet edilir; davet koltuk sayısına göre denetlenir.
 
 ![Ayarlar: kullanıcılar ve yetkiler](docs/screenshots/kullanicilar.png)
 
@@ -132,15 +158,15 @@ Yönetici her üyenin rolünü ve grubunu belirler, üyeyi pasifleştirebilir. �
 
 ### Hesap oluşturma
 
-Kayıt formu çalışma alanını Türkçe aşamalar, yönetici üyeliği ve hazır kayıp nedenleriyle kurar.
+Kayıt formu çalışma alanını Türkçe aşamalar, yönetici üyeliği ve hazır kayıp nedenleriyle kurar. Ziyaretçi tanıtım sayfasında aşamalarının adını yazdıysa hesap o aşamalarla açılır. Şifre scrypt ile saklanır, e-posta doğrulanır, şifre sıfırlanabilir. Tanıtım sayfasındaki e-posta kutusu kayıt formunu o adresle dolu açar. Profil ayarlarından şifre değiştirilir (diğer cihazlardaki oturumlar kapanır), giriş e-postası yeni adrese giden bağlantıyla değiştirilir ve başka cihazlardaki oturumlar tek düğmeyle kapatılır.
 
-> Şimdilik yalnız geliştirme ortamında çalışır: şifre saklanmaz ve doğrulanmaz. Üretimde bu uçlar bilerek kapalıdır (bkz. [Güvenlik](#güvenlik)).
+> E-posta gönderimi yalnız yerel giden kutusuyla denendi; üretimde bir e-posta anahtarı gerekir.
 
 ![Hesap oluşturma sayfası](docs/screenshots/kayit.png)
 
 ### Telefonda
 
-Ekranlar 390 piksel genişlikte de kullanılır; sol menü simge şeridine iner.
+Ekranlar 390 piksel genişlikte de kullanılır; sol menü simge şeridine iner, panonun aşama şeridi yana kayar. Uygulama telefonun ana ekranına eklenebilir (web uygulaması tanımı ve simgeleri hazır).
 
 <p align="center">
   <img src="docs/screenshots/mobil-tanitim.png" alt="Telefonda tanıtım sayfası" width="30%">
@@ -152,7 +178,7 @@ Ekranlar 390 piksel genişlikte de kullanılır; sol menü simge şeridine iner.
 
 ### Tanıtım sayfası
 
-Ziyaretçi ürünü anlatan yazıyı okumadan önce dener: sayfanın başındaki panoda aşama adlarını değiştirir, kartları ilerletir ya da sürükler. Bu pano yalnız tarayıcıda çalışır, hiçbir yere veri göndermez. Sayfada uydurma kullanıcı yorumu, kullanıcı sayısı ya da puan yoktur.
+Ziyaretçi hesap açmadan önce kendi panosunu kurar: aşamalarının adını yazar, bir kanal seçer (o kanaldan örnek bir talep ilk aşamaya düşer), sonra kartları ilerletir ya da sürükler. Bu pano yalnız tarayıcıda çalışır, hiçbir yere veri göndermez. Türkiye bölümündeki küçük arama Türkçe harfleri doğru eşleştirir ("ışık" yazınca "Işık" bulunur). Sayfada uydurma kullanıcı yorumu, kullanıcı sayısı ya da puan yoktur. Altbilgide kullanım koşulları, gizlilik (KVKK) ve çerez sayfalarının taslakları vardır.
 
 <details>
 <summary>Tanıtım sayfasının tamamını göster</summary>
@@ -167,6 +193,8 @@ Ziyaretçi ürünü anlatan yazıyı okumadan önce dener: sayfanın başındaki
 | --- | --- |
 | Pano, lead kartı, lead listesi, süzgeçler, toplu işlemler | Çalışıyor |
 | Kişiler, şirketler, özel alanlar, etiketler | Çalışıyor |
+| Aşamaya göre zorunlu alan | Çalışıyor |
+| İlk kurulum listesi, hazır otomasyon tarifleri | Çalışıyor |
 | Görevler ve takvim | Çalışıyor |
 | Aşama tetikleyicileri, sırayla dağıtım | Çalışıyor (alan değiştiren tetikleyici yok) |
 | Raporlar | Çalışıyor (kaynağa göre kırılım yok) |
@@ -175,13 +203,20 @@ Ziyaretçi ürünü anlatan yazıyı okumadan önce dener: sayfanın başındaki
 | Dışarıdan lead alma (gizli adres), Zapier, Make, n8n, Google Forms | Çalışıyor |
 | Google hesabıyla tablo bağlama | Yalnız yerel Google taklidiyle denendi; gerçek anahtarlarla doğrulanmadı |
 | Telegram kanalı | Çalışıyor; yalnız yerel Telegram taklidiyle denendi |
-| Gelen kutusu | Telegram'da gerçek gönderim; örnek verideki diğer kanallar taklit |
+| Site sohbet penceresi | Çalışıyor; gerçek bir sitede denenmedi. Dosya gönderme ve alan adı kısıtı yok |
+| Gelen kutusu | Kanallardan gerçek gönderim (yerel taklitlerle denendi). Ek gönderme yalnız Telegram ve WhatsApp'ta; gelen görsel ve belgeler bütün mesajlaşma kanallarında indirilir. Üretimde ekler için `STORAGE_DIR` gerekir |
 | Kayıt, giriş, e-posta doğrulama, şifre sıfırlama | Çalışıyor (uygulamanın kendi şifreli girişi); e-posta yalnız yerel giden kutusuyla denendi. Üretimde `APP_SECRET` ve bir e-posta anahtarı gerekir |
 | Kullanıcı daveti | Çalışıyor; koltuk denetimiyle |
 | Abonelik ve koltuk | Deneme, koltuk, aylık ya da yıllık dönem, tek tıkla iptal çalışıyor; gerçek ödeme sağlayıcısı bağlı değil (yalnız geliştirme taklidi), fiyat geçici |
-| WhatsApp, Instagram, Messenger, Viber, SMS, e-posta kutusu, site sohbeti | Yok |
-| Web formu, sohbet botu, şablonlar | Yok |
-| Yasal sayfalar (gizlilik, koşullar) | Yok |
+| WhatsApp Business (Cloud API) | Çalışıyor; yalnız yerel Meta taklidiyle denendi, gerçek bir Meta uygulamasıyla doğrulanmadı. Onaylı şablon gönderimi ve dosya yok |
+| Instagram ve Messenger | Çalışıyor; yalnız yerel Meta taklidiyle denendi. Canlıda Meta uygulama incelemesi gerekir. Kişi adı bildirimde gelmediği için kişi "Messenger kişisi 1234" diye açılır |
+| Viber botu | Çalışıyor; yalnız yerel Viber taklidiyle denendi |
+| TikTok, SMS, e-posta kutusu | Yok |
+| Web formu | Çalışıyor; gerçek bir sitede denenmedi |
+| Sohbet şablonları | Çalışıyor |
+| Sohbet botu | Yok |
+| Telefona kurulum (web uygulaması) | Çalışıyor; simgeler geçici |
+| Yasal sayfalar (koşullar, gizlilik, çerezler) | Yer tutuculu taslak; hukuki görüş değildir, bir hukukçunun tamamlaması gerekir |
 | Canlı ortam (barındırma, alan adı) | Yok |
 | Dil | Yalnız Türkçe |
 
@@ -258,9 +293,10 @@ flowchart LR
 
 ```
 src/
-  app/                 sayfalar ve API uçları (96 route handler)
+  app/                 sayfalar ve API uçları (98 route handler)
     w/[ws]/            çalışma alanı ekranları: home, pipelines, leads, inbox, calendar, sources ...
-    api/               w/ (uygulama), intake/ (dış kaynaklar), hooks/ (kanal ve ödeme bildirimleri), google/, auth/, jobs/, dev/
+    widget/[id]/       site sohbet penceresi (müşteri sitesindeki çerçevenin içi) ve önizlemesi
+    api/               w/ (uygulama), intake/ (dış kaynaklar), widget/ (site sohbeti), hooks/ (kanal ve ödeme bildirimleri), google/, auth/, jobs/, dev/
   features/            ekranlar: board, lead, inbox, sources, home, landing, insights ...
   components/          app/ (kabuk), ui/ (temel bileşenler), brand/ (logo)
   server/              pg/ (sorgular), channels/ (kanal adaptörleri), billing/ (abonelik), google/, auth, password, mail, rate-limit, secret-box
@@ -273,6 +309,7 @@ e2e/                   uçtan uca testler
 replica/
   design/tokens.json   tasarım token'larının kaynağı
   schema-test/         şema ve erişim kuralı denetimleri
+public/widget.js       müşteri sitesine eklenen sohbet betiği
 docs/screenshots/      bu sayfadaki görüntüler
 ```
 
@@ -280,19 +317,20 @@ Kod yorumlarında adı geçen diğer `replica/*.md` dosyaları iç planlama notl
 
 ## Tasarım sistemi
 
-Görsel dil üç kurala dayanır: açık zemin, ince çizgi, yoğun bilgi. Menü ve kartlar beyazdır; derinlik gölgeyle değil bir piksellik çizgilerle kurulur. Renk az ve anlamlıdır: petrol yeşili tıklanabilen şeyi, sarı dikkat isteyeni, aşama renkleri satış hattındaki yeri gösterir.
+Görsel dil açık ve sakindir: lacivert yazı ve lacivert ana düğmeler, nane tonlarında yumuşak yüzeyler, etkin ve olumlu durumlar için koyu yeşil. Sol menü beyazdır; seçili satır nane zeminde yeşil yazıyla belirir. Düğmeler ve arama kutuları hap biçimindedir; kartlar ve paneller çerçevesiz, büyük yuvarlak köşeli (16 ile 20 piksel) ve hafif gölgelidir. Aşamalar pastel karolarla ve renk noktalarıyla gösterilir. Tanıtım sayfası ve uygulama aynı dili kullanır.
 
+- Ayrıntılı tasarım sistemi (renkler, yazı ölçüleri, aralıklar, bileşenler ve kurallar) `DESIGN.md` dosyasındadır.
 - Bütün renk, yazı, aralık, köşe ve gölge değerleri `replica/design/tokens.json` dosyasındadır. `npm run tokens` bunları `src/styles/tokens.css` dosyasına çevirir.
 - Tailwind'in hazır renk paleti kapalıdır; bileşenlerde ham renk kodu yoktur.
-- Kullanıcının seçtiği renkler (aşama, etiket) renk kodu değil, 1 ile 8 arası bir palet anahtarıdır.
-- Arayüzde kullanılan 52 metin ve zemin çifti WCAG AA kontrast eşiğini geçer.
+- Kullanıcının seçtiği renkler (aşama, etiket) renk kodu değil, 1 ile 8 arası bir palet anahtarıdır (mavi, camgöbeği, mercan, yeşil, mor, gül, hardal, gri).
+- Ekranlar axe ile taranır; metin ve zemin çiftleri WCAG AA kontrast eşiğini geçer.
 - Hareket, hareketi azaltmayı seçen kullanıcılarda kapanır; hiçbir içerik bir canlandırmanın bitmesine bağlı değildir.
-- Yazı tipleri: Inter ve başlıklarda Bricolage Grotesque (ikisi de SIL Open Font License).
+- Yazı tipi: Plus Jakarta Sans (SIL Open Font License), tanıtım sayfasında ve uygulamada.
 - Temel bileşenler geliştirme ortamında `/design` adresinde tek sayfada görülür.
 
 ## Testler
 
-30 dosyada 304 uçtan uca test vardır. Her test örnek veriyi sıfırlar ve şunlardan birini görürse başarısız olur: tarayıcı konsolunda hata, sunucudan 5xx yanıtı, beklenmeyen 4xx yanıtı. Ekranlar axe ile WCAG 2.2 AA'ya göre taranır; ikinci bir kullanıcının verisinin görünmediği ayrıca denetlenir.
+43 dosyada 360 uçtan uca test vardır. Her test örnek veriyi sıfırlar ve şunlardan birini görürse başarısız olur: tarayıcı konsolunda hata, sunucudan 5xx yanıtı, beklenmeyen 4xx yanıtı. Ekranlar axe ile WCAG 2.2 AA'ya göre taranır; ikinci bir kullanıcının verisinin görünmediği ayrıca denetlenir.
 
 ```bash
 npx playwright install chromium   # yalnız ilk seferde
@@ -308,6 +346,7 @@ npm run db:test
 - Dış kaynak adresleri gizli bir anahtar taşır; anahtar yenilenebilir.
 - Google yenileme anahtarı veritabanında AES-256-GCM ile şifreli saklanır (`APP_SECRET`).
 - Şifreler scrypt özetiyle saklanır; oturum çerezi http-only'dir ve veritabanında yalnız özeti durur. Kanal anahtarları şifreli saklanır ve hiçbir yanıtta dönmez.
+- Site sohbetinde ziyaretçi yalnız kendi konuşmasını görür: onu tanıtan rastgele kimlik kendi tarayıcısında üretilir ve adres çubuğuna yazılmaz. Ekip içi notlar ziyaretçiye hiç dönmez; herkese açık uçlarda hız sınırı vardır.
 - Abonelik durumu yalnız ödeme sağlayıcısının imzalı bildirimiyle değişir. Abonelik etkin değilken veritabanı işlemleri salt okunur açılır: veri okunur ve dışa aktarılır, yazılamaz.
 - **Geliştirme kolaylıkları üretimde çalışmaz:** `/api/dev/*` uçları, taklit hizmetler, `/dev/*` ve `/design` sayfaları 404 döner; oturum açmadan örnek yönetici sayılma yolu kapalıdır. Üretimde uygulama sırrı ve e-posta anahtarı tanımlı değilse kayıt ve giriş 503 döner.
 
@@ -328,6 +367,8 @@ Bütün adlar ve açıklamaları [`.env.example`](.env.example) dosyasındadır.
 | `RESEND_API_KEY`, `MAIL_FROM` | Doğrulama, şifre sıfırlama ve davet e-postaları; yokken geliştirmede yerel giden kutusu |
 | `BILLING_SEAT_MONTHLY_MINOR`, `BILLING_CURRENCY` | Koltuk başına aylık tutar; verilmezse ekranda "geçici fiyat" yazar |
 | `TELEGRAM_API_URL` | İsteğe bağlı; verilmezse geliştirmede yerel Telegram taklidi kullanılır |
+| `WHATSAPP_API_URL`, `META_API_URL`, `VIBER_API_URL` | İsteğe bağlı; verilmezse geliştirmede yerel WhatsApp, Meta (Messenger ve Instagram) ve Viber taklitleri kullanılır, üretimde resmî adresler |
+| `STORAGE_DIR` | Sohbet eklerinin yazılacağı klasör; üretimde verilmezse ek gönderilemez, geliştirmede `.data/uploads` |
 | `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY`, `INNGEST_*` | Henüz kullanılmıyor |
 
 Google anahtarları yokken geliştirme ortamında yerel bir Google taklidi çalışır; böylece tablo bağlama akışı anahtarsız denenebilir.
@@ -336,9 +377,9 @@ Google anahtarları yokken geliştirme ortamında yerel bir Google taklidi çal�
 
 1. Gerçek hizmetlerle doğrulama: e-posta gönderimi, Telegram, Google bağlantısı.
 2. Ödeme sağlayıcısı ve kesin fiyat.
-3. Site sohbet penceresi, web formu, WhatsApp ve diğer kanallar.
+3. Mesajlaşma kanallarının gerçek hesaplarla doğrulanması, WhatsApp onaylı şablonları; TikTok, SMS ve e-posta kutusu.
 4. Profilden şifre değiştirme, iki adımlı doğrulama, hesap silme.
-5. Yasal sayfalar.
+5. Yasal sayfaların bir hukukçu tarafından tamamlanması.
 6. Canlı ortam.
 
 ## Marka ve lisans

@@ -40,9 +40,7 @@ const out = [
   "",
   "/* Yazı, köşe, gölge, hareket: yalnız token'daki basamaklar kullanılabilir. */",
   "@theme static {",
-  `  --font-sans: ${t.font.sans};`,
-  `  --font-mono: ${t.font.mono};`,
-  `  --font-display: ${t.font.display};`,
+  ...Object.entries(t.font).map(([name, value]) => `  --font-${name}: ${value};`),
   "",
   "  --text-*: initial;",
   ...Object.entries(t.type).flatMap(([name, v]) => [

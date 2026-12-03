@@ -23,7 +23,7 @@ export function Tooltip({
       <P.Root>
         <P.Trigger asChild>{children}</P.Trigger>
         <P.Portal>
-          <P.Content side={side} sideOffset={6} className="z-50 rounded-sm bg-fg px-2 py-1 text-xs text-bg shadow-pop">
+          <P.Content side={side} sideOffset={6} className="z-50 rounded-sm bg-fg px-2 py-1 text-xs font-medium text-bg shadow-pop">
             {label}
           </P.Content>
         </P.Portal>
@@ -45,16 +45,18 @@ type DialogProps = {
   footer?: ReactNode;
   /** trigger verilmeden açılan pencerelerde, kapanınca odağın döneceği öğe. */
   returnFocusTo?: RefObject<HTMLElement | null>;
+  /** Geniş pencere: ayar ve önizlemeyi yan yana gösteren pencereler için. */
+  wide?: boolean;
   children: ReactNode;
 };
 
 /** Odak pencerede tutulur, Esc kapatır, kapanınca odak tetikleyiciye döner. */
-export function Dialog({ title, description, closeLabel, trigger, open, onOpenChange, footer, returnFocusTo, children }: DialogProps) {
+export function Dialog({ title, description, closeLabel, trigger, open, onOpenChange, footer, returnFocusTo, wide = false, children }: DialogProps) {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <D.Trigger asChild>{trigger}</D.Trigger> : null}
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-40 bg-overlay" />
+        <D.Overlay className="motion-fade fixed inset-0 z-40 bg-overlay" />
         <D.Content
           {...(description ? {} : { "aria-describedby": undefined })}
           onCloseAutoFocus={(event) => {
@@ -63,21 +65,24 @@ export function Dialog({ title, description, closeLabel, trigger, open, onOpenCh
               returnFocusTo.current.focus();
             }
           }}
-          className="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg bg-bg shadow-modal"
+          className={cn(
+            "fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl bg-bg shadow-modal",
+            wide ? "max-w-3xl" : "max-w-lg",
+          )}
         >
-          <div className="flex items-start justify-between gap-4 border-b px-6 py-4">
+          <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
             <div className="min-w-0">
               <D.Title className="text-lg text-fg">{title}</D.Title>
               {description ? <D.Description className="mt-1 text-sm text-muted">{description}</D.Description> : null}
             </div>
             <D.Close asChild>
-              <Button variant="ghost" size="sm" iconOnly aria-label={closeLabel}>
+              <Button variant="ghost" size="sm" iconOnly aria-label={closeLabel} className="-mt-1 -mr-2">
                 <X aria-hidden />
               </Button>
             </D.Close>
           </div>
-          <div className="overflow-y-auto px-6 py-4">{children}</div>
-          {footer ? <div className="flex justify-end gap-2 border-t px-6 py-4">{footer}</div> : null}
+          <div className="overflow-y-auto px-6 pt-1 pb-5">{children}</div>
+          {footer ? <div className="flex justify-end gap-2 rounded-b-xl border-t bg-surface px-6 py-3">{footer}</div> : null}
         </D.Content>
       </D.Portal>
     </D.Root>
@@ -98,6 +103,7 @@ export function Popover({
   align = "start",
   open,
   onOpenChange,
+  returnFocusTo,
   className,
   children,
 }: {
@@ -106,6 +112,8 @@ export function Popover({
   align?: "start" | "center" | "end";
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Kapanınca odak tetikleyici yerine buraya gider (ör. şablon seçilince yazma kutusuna). */
+  returnFocusTo?: RefObject<HTMLElement | null>;
   className?: string;
   children: ReactNode;
 }) {
@@ -118,7 +126,13 @@ export function Popover({
           sideOffset={4}
           collisionPadding={8}
           aria-label={label}
-          className={cn("z-50 flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-3 overflow-y-auto rounded-md border bg-bg p-3 shadow-pop", className)}
+          onCloseAutoFocus={(event) => {
+            if (returnFocusTo?.current) {
+              event.preventDefault();
+              returnFocusTo.current.focus();
+            }
+          }}
+          className={cn("motion-pop z-50 flex max-h-(--radix-popover-content-available-height) w-72 flex-col gap-3 overflow-y-auto rounded-lg bg-bg p-3 shadow-pop", className)}
         >
           {children}
         </O.Content>
@@ -149,7 +163,7 @@ export function Menu({
     <M.Root>
       <M.Trigger asChild>{trigger}</M.Trigger>
       <M.Portal>
-        <M.Content align={align} sideOffset={4} className="z-50 min-w-48 rounded-md border bg-bg p-1 shadow-pop">
+        <M.Content align={align} sideOffset={4} className="motion-pop z-50 min-w-48 rounded-lg bg-bg p-1 shadow-pop">
           {items.map((item, index) =>
             item.kind === "separator" ? (
               <M.Separator key={index} className="my-1 h-px bg-border" />
@@ -159,8 +173,8 @@ export function Menu({
                 disabled={item.disabled}
                 onSelect={item.onSelect}
                 className={cn(
-                  "flex h-8 cursor-default items-center gap-2 rounded-sm px-2 text-sm outline-none select-none data-disabled:text-muted data-highlighted:bg-surface-strong [&_svg]:size-4",
-                  item.danger ? "text-danger" : "text-fg",
+                  "flex h-8 cursor-default items-center gap-2.5 rounded-sm px-2 text-sm outline-none select-none data-disabled:text-muted data-highlighted:bg-surface-strong [&_svg]:size-4",
+                  item.danger ? "text-danger" : "text-fg [&_svg]:text-muted",
                 )}
               >
                 {item.icon}
@@ -182,12 +196,12 @@ export type TabItem = { value: string; label: string; content: ReactNode };
 export function Tabs({ tabs, defaultValue, label }: { tabs: TabItem[]; defaultValue?: string; label: string }) {
   return (
     <T.Root defaultValue={defaultValue ?? tabs[0]?.value}>
-      <T.List aria-label={label} className="flex gap-1 border-b">
+      <T.List aria-label={label} className="flex gap-4 border-b">
         {tabs.map((tab) => (
           <T.Trigger
             key={tab.value}
             value={tab.value}
-            className="-mb-px h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted transition-colors hover:text-fg data-[state=active]:border-accent data-[state=active]:text-fg"
+            className="-mb-px h-10 border-b-2 border-transparent px-0.5 text-sm font-medium text-muted transition-colors hover:text-fg data-[state=active]:border-fg data-[state=active]:text-fg"
           >
             {tab.label}
           </T.Trigger>

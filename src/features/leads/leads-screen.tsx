@@ -3,13 +3,14 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Download, Ellipsis, Funnel, ListChecks, Plus, Tags, Trash2, TriangleAlert, Undo2, Upload } from "lucide-react";
+import { Check, Download, Ellipsis, Funnel, Kanban, List, ListChecks, Plus, Tags, Trash2, TriangleAlert, Undo2, Upload } from "lucide-react";
 import { ScreenHeader } from "@/components/app/shell";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, segmentClass, segmentRail } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
 import { Menu, type MenuItem } from "@/components/ui/overlay";
-import { SortTh, useSort, type SortState } from "@/components/ui/sort-th";
+import { bodyCell, headCell, nameLink, rowClass, SortTh, tableClass, theadClass, useSort, type SortState } from "@/components/ui/sort-th";
 import { Tag } from "@/components/ui/tag";
 import { Checkbox } from "@/components/ui/toggle";
 import { NewLeadDialog } from "@/features/board/new-lead-dialog";
@@ -100,41 +101,35 @@ export function LeadsScreen({ ws }: { ws: string }) {
     setPicked(new Set(result.skipped.map((item) => item.id)));
   }
 
-  const columns: Array<{ label: string; key?: SortKey; align?: "right" }> = [
+  const columns: Array<{ label: string; key?: SortKey; align?: "right"; width?: string }> = [
     { label: t.leads.colName, key: "name" },
-    { label: t.leads.colStage },
+    { label: t.leads.colStage, width: "w-40" },
     { label: t.leads.colContact },
-    { label: t.leads.colPrice, key: "price", align: "right" },
-    { label: t.leads.colResponsible },
-    { label: t.leads.colUpdated, key: "updated" },
+    { label: t.leads.colPrice, key: "price", align: "right", width: "w-32" },
+    { label: t.leads.colResponsible, width: "w-44" },
+    { label: t.leads.colUpdated, key: "updated", width: "w-32" },
   ];
 
   return (
     <>
-      <ScreenHeader title={t.leads.title}>
-        <nav aria-label={t.board.title} className="flex gap-1">
-          <Link
-            href={`/w/${ws}/pipelines`}
-            className="flex h-8 items-center rounded-md px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-strong hover:text-fg"
-          >
+      <ScreenHeader
+        title={t.leads.title}
+        after={
+          <p role="status" className="shrink-0 rounded-sm bg-surface-strong px-1.5 py-0.5 text-xs font-medium text-muted tabular-nums empty:hidden">
+            {leads.data ? fill(t.leads.count, { count: rows.length }) : ""}
+          </p>
+        }
+      >
+        <nav aria-label={t.board.title} className={segmentRail}>
+          <Link href={`/w/${ws}/pipelines`} className={segmentClass(false)}>
+            <Kanban aria-hidden />
             {t.board.viewBoard}
           </Link>
-          <span aria-current="page" className="flex h-8 items-center rounded-md bg-accent-soft px-3 text-sm font-semibold text-accent">
+          <span aria-current="page" className={segmentClass(true)}>
+            <List aria-hidden />
             {t.board.viewList}
           </span>
         </nav>
-        {mayAdd ? (
-          <Button
-            ref={addButtonRef}
-            variant="primary"
-            size="sm"
-            icon={<Plus aria-hidden />}
-            onClick={() => setNewLeadOpen(true)}
-            disabled={!session.data}
-          >
-            {t.board.addLead}
-          </Button>
-        ) : null}
         {moreItems.length > 0 ? (
           <Menu
             items={moreItems}
@@ -145,6 +140,18 @@ export function LeadsScreen({ ws }: { ws: string }) {
             }
           />
         ) : null}
+        {mayAdd ? (
+          <Button
+            ref={addButtonRef}
+            variant="primary"
+            size="sm"
+            icon={<Plus aria-hidden />}
+            onClick={() => setNewLeadOpen(true)}
+            disabled={!session.data}
+          >
+            <span className="sr-only sm:not-sr-only">{t.board.addLead}</span>
+          </Button>
+        ) : null}
       </ScreenHeader>
 
       <FilterBar
@@ -154,84 +161,93 @@ export function LeadsScreen({ ws }: { ws: string }) {
         value={filterState}
         onChange={setFilterState}
         stages={allStages.filter((stage) => stage.kind === "open" || stage.kind === "incoming")}
-      >
-        <p role="status" className="text-sm text-muted">
-          {leads.data ? fill(t.leads.count, { count: rows.length }) : ""}
-        </p>
-      </FilterBar>
+      />
 
       {session.data && selectedIds.length > 0 && !trash ? (
         <BulkBar ws={ws} session={session.data} ids={selectedIds} onClear={() => setPicked(new Set())} onDone={onBulkDone} />
       ) : null}
       {outcome ? (
-        <div className="shrink-0 px-3 pt-2">
+        <div className="shrink-0 px-4 py-3 md:px-5">
           <Notice tone={outcome.warning ? "warning" : "success"} icon={outcome.warning ? <TriangleAlert aria-hidden /> : <Check aria-hidden />}>
             {outcome.text}
           </Notice>
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-auto p-3 md:p-4">
-        <div className="w-fit min-w-full overflow-clip rounded-lg border bg-bg shadow-card">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-canvas">
         {leads.isPending ? (
-          <div aria-busy className="flex flex-col gap-2 p-3">
-            {[0, 1, 2, 3].map((index) => (
-              <Skeleton key={index} className="h-10 w-full" />
+          <div aria-busy className="flex flex-col">
+            <div className="h-9 border-b bg-surface" />
+            {[0, 1, 2, 3, 4].map((index) => (
+              <div key={index} className="flex h-11 items-center gap-4 border-b px-4 md:px-5">
+                <Skeleton className="size-5" />
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="ml-auto h-4 w-24" />
+              </div>
             ))}
           </div>
         ) : leads.isError ? (
-          <EmptyState
-            icon={<TriangleAlert />}
-            title={t.common.loadFailed}
-            action={
-              <Button variant="secondary" onClick={() => void leads.refetch()}>
-                {t.common.retry}
-              </Button>
-            }
-          />
-        ) : rows.length === 0 ? (
-          trash ? (
-            <EmptyState icon={<Trash2 />} title={t.leads.trashEmptyTitle} body={t.leads.trashEmptyBody} />
-          ) : filtered ? (
+          <div className="flex flex-1 items-center justify-center p-6">
             <EmptyState
-              icon={<Funnel />}
-              title={t.filter.filteredEmptyTitle}
-              body={t.filter.filteredEmptyBody}
+              icon={<TriangleAlert />}
+              title={t.common.loadFailed}
               action={
-                <Button variant="secondary" size="sm" onClick={() => setFilterState(emptyFilter)}>
-                  {t.filter.clear}
+                <Button variant="secondary" onClick={() => void leads.refetch()}>
+                  {t.common.retry}
                 </Button>
               }
             />
-          ) : (
-            <EmptyState
-              icon={<ListChecks />}
-              title={t.leads.emptyTitle}
-              body={t.leads.emptyBody}
-              action={
-                mayAdd ? (
-                  <Button variant="primary" size="sm" icon={<Plus aria-hidden />} onClick={() => setNewLeadOpen(true)}>
-                    {t.board.addLead}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center p-6">
+            {trash ? (
+              <EmptyState icon={<Trash2 />} title={t.leads.trashEmptyTitle} body={t.leads.trashEmptyBody} />
+            ) : filtered ? (
+              <EmptyState
+                icon={<Funnel />}
+                title={t.filter.filteredEmptyTitle}
+                body={t.filter.filteredEmptyBody}
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => setFilterState(emptyFilter)}>
+                    {t.filter.clear}
                   </Button>
-                ) : undefined
-              }
-            />
-          )
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<ListChecks />}
+                title={t.leads.emptyTitle}
+                body={t.leads.emptyBody}
+                action={
+                  mayAdd ? (
+                    <Button variant="primary" size="sm" icon={<Plus aria-hidden />} onClick={() => setNewLeadOpen(true)}>
+                      {t.board.addLead}
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+          </div>
         ) : (
-          <table className="w-full min-w-3xl border-collapse text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-surface text-xs text-muted">
+          <table className={cn(tableClass, "min-w-4xl bg-bg")}>
+            <thead className={theadClass}>
               <tr>
-                <th scope="col" className={trash ? "hidden" : "w-10 px-3 py-1"}>
-                  <Checkbox
-                    large
-                    checked={allSelected ? true : selectedIds.length > 0 ? "indeterminate" : false}
-                    onCheckedChange={(checked) => {
-                      setOutcome(null);
-                      setPicked(checked === true ? new Set(rows.map((lead) => lead.id)) : new Set());
-                    }}
-                    aria-label={t.bulk.selectAll}
-                  />
-                </th>
+                {trash ? null : (
+                  <th scope="col" className={cn(headCell, "w-12")}>
+                    <span className="flex items-center">
+                      <Checkbox
+                        large
+                        checked={allSelected ? true : selectedIds.length > 0 ? "indeterminate" : false}
+                        onCheckedChange={(checked) => {
+                          setOutcome(null);
+                          setPicked(checked === true ? new Set(rows.map((lead) => lead.id)) : new Set());
+                        }}
+                        aria-label={t.bulk.selectAll}
+                      />
+                    </span>
+                  </th>
+                )}
                 {columns.map((column) => {
                   const key = column.key;
                   return (
@@ -242,11 +258,12 @@ export function LeadsScreen({ ws }: { ws: string }) {
                       direction={key ? directionOf(key) : null}
                       onSort={key ? () => toggle(key) : undefined}
                       title={fill(t.leads.sortBy, { column: column.label })}
+                      className={column.width}
                     />
                   );
                 })}
                 {trash ? (
-                  <th scope="col" className="px-3 py-1 font-medium">
+                  <th scope="col" className={headCell}>
                     <span className="sr-only">{t.leads.colActions}</span>
                   </th>
                 ) : null}
@@ -255,30 +272,50 @@ export function LeadsScreen({ ws }: { ws: string }) {
             <tbody>
               {rows.map((lead) => {
                 const stage = stages.get(lead.stageId);
+                const selected = picked.has(lead.id);
                 return (
-                  <tr key={lead.id} className={picked.has(lead.id) ? "border-b bg-accent-soft" : "border-b transition-colors hover:bg-surface"}>
-                    <td className={trash ? "hidden" : "w-10 px-3 py-2"}>
-                      <Checkbox large checked={picked.has(lead.id)} onCheckedChange={(checked) => pick(lead.id, checked === true)} aria-label={fill(t.bulk.selectOne, { name: lead.name })} />
-                    </td>
-                    <th scope="row" className="max-w-xs px-3 py-2 font-medium">
+                  <tr key={lead.id} className={rowClass(selected)}>
+                    {trash ? null : (
+                      <td className={bodyCell}>
+                        <span className="flex items-center">
+                          <Checkbox large checked={selected} onCheckedChange={(checked) => pick(lead.id, checked === true)} aria-label={fill(t.bulk.selectOne, { name: lead.name })} />
+                        </span>
+                      </td>
+                    )}
+                    <th scope="row" className={cn(bodyCell, "max-w-xs font-normal")}>
                       {trash ? (
-                        <span className="block truncate text-fg">{lead.name}</span>
+                        <span className="block truncate font-medium text-fg">{lead.name}</span>
                       ) : (
-                        <Link href={`/w/${ws}/leads/${lead.id}`} className="block truncate rounded-sm font-semibold text-accent underline-offset-2 hover:underline">
+                        <Link href={`/w/${ws}/leads/${lead.id}`} className={nameLink}>
                           {lead.name}
                         </Link>
                       )}
                     </th>
-                    <td className="px-3 py-2">{stage ? <Tag color={stage.color}>{stage.name}</Tag> : t.common.none}</td>
-                    <td className="max-w-56 truncate px-3 py-2 text-fg">
-                      {[lead.contactName, lead.companyName].filter(Boolean).join(" · ") || <span className="text-muted">{t.common.none}</span>}
+                    <td className={bodyCell}>{stage ? <Tag color={stage.color}>{stage.name}</Tag> : <span className="text-muted">{t.common.none}</span>}</td>
+                    <td className={cn(bodyCell, "max-w-64")}>
+                      {lead.contactName || lead.companyName ? (
+                        <span className="flex min-w-0 items-center gap-2">
+                          {lead.contactName ? <Avatar name={lead.contactName} size="sm" locale={locale} decorative /> : null}
+                          <span className="min-w-0 truncate">
+                            {lead.contactName ? <span className="text-fg">{lead.contactName}</span> : null}
+                            {lead.contactName && lead.companyName ? <span aria-hidden className="text-muted">, </span> : null}
+                            {lead.companyName ? <span className={lead.contactName ? "text-muted" : "text-fg"}>{lead.companyName}</span> : null}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-muted">{t.common.none}</span>
+                      )}
                     </td>
-                    <td className="px-3 py-2 text-right text-fg tabular-nums">
-                      {lead.priceMinor > 0 ? formatMoney(lead.priceMinor, lead.currency, locale) : <span className="text-muted">{t.common.none}</span>}
+                    <td className={cn(bodyCell, "text-right whitespace-nowrap tabular-nums")}>
+                      {lead.priceMinor > 0 ? (
+                        <span className="font-medium text-fg">{formatMoney(lead.priceMinor, lead.currency, locale)}</span>
+                      ) : (
+                        <span className="text-muted">{t.common.none}</span>
+                      )}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className={cn(bodyCell, "max-w-48")}>
                       {lead.responsible ? (
-                        <span className="flex items-center gap-2 text-fg">
+                        <span className="flex min-w-0 items-center gap-2 text-fg">
                           <Avatar name={lead.responsible.name} size="sm" locale={locale} decorative />
                           <span className="truncate">{lead.responsible.name}</span>
                         </span>
@@ -286,9 +323,9 @@ export function LeadsScreen({ ws }: { ws: string }) {
                         <span className="text-muted">{t.common.unassigned}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-muted">{formatAgo(lead.updatedAt, now, t.time)}</td>
+                    <td className={cn(bodyCell, "whitespace-nowrap text-muted tabular-nums")}>{formatAgo(lead.updatedAt, now, t.time)}</td>
                     {trash ? (
-                      <td className="px-3 py-2 text-right">
+                      <td className={cn(bodyCell, "text-right")}>
                         <Button
                           size="sm"
                           icon={<Undo2 aria-hidden />}
@@ -311,7 +348,6 @@ export function LeadsScreen({ ws }: { ws: string }) {
             </tbody>
           </table>
         )}
-        </div>
       </div>
 
       {session.data ? (

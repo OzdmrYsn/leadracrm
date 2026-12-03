@@ -71,7 +71,8 @@ test.describe("F04 lead kartından müşteriyle yazış", () => {
     await expect(feed(page).getByText("• ığdır taşı")).toBeVisible();
     // İşaretleme metin olarak görünür, HTML olarak işlenmez.
     await expect(feed(page).getByText("<b>kalın</b>")).toBeVisible();
-    expect((await messages(api)).at(-1)!.body).toBe(body);
+    // Akış iyimser günceller; kayıt sunucuya ulaşınca okunur.
+    await expect.poll(async () => (await messages(api)).at(-1)!.body).toBe(body);
   });
 
   test("F04-E3 art arda iki Ctrl+Enter tek mesaj gönderir", async ({ page, api }) => {

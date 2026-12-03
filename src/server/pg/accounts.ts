@@ -6,13 +6,16 @@ import { db, type Tx } from "../db";
 import { DataError } from "../errors";
 import { burnPassword, hashPassword, verifyPassword } from "../password";
 
-export type NewAccount = { name: string; email: string; password: string; workspaceName: string };
+export type NewAccount = { name: string; email: string; password: string; workspaceName: string; stages?: { open: string[]; won: string } };
+
+/** Hazır ara aşama yok: yeni pano yalnız gelen talepler, kazanıldı ve kaybedildi aşamalarıyla açılır; aradakileri yönetici yazar. */
+const DEFAULT_STAGES: { open: string[]; won: string } = { open: [], won: "Kazanıldı" };
 
 const TURKISH: Record<string, string> = { ç: "c", ğ: "g", ı: "i", İ: "i", ö: "o", ş: "s", ü: "u", Ç: "c", Ğ: "g", Ö: "o", Ş: "s", Ü: "u" };
 
 const HOUR_MS = 3_600_000;
-/** Doğrulama bağlantısı 24 saat, şifre sıfırlama bağlantısı 1 saat geçerlidir. */
-const TOKEN_TTL_MS = { verify: 24 * HOUR_MS, reset: HOUR_MS } as const;
+/** Doğrulama ve e-posta değiştirme bağlantısı 24 saat, şifre sıfırlama bağlantısı 1 saat geçerlidir. */
+const TOKEN_TTL_MS = { verify: 24 * HOUR_MS, reset: HOUR_MS, email: 24 * HOUR_MS } as const;
 type TokenKind = keyof typeof TOKEN_TTL_MS;
 
 export const tokenDigest = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -43,12 +46,12 @@ async function freeSlug(sql: Tx, name: string): Promise<string> {
 }
 
 /** Tek kullanımlık belirteç üretir; aynı türdeki eski belirteçler geçersiz olur. Dönen değer yalnız e-postaya yazılır. */
-async function issueToken(sql: Tx, userId: string, kind: TokenKind): Promise<string> {
+async function issueToken(sql: Tx, userId: string, kind: TokenKind, newEmail: string | null = null): Promise<string> {
   const token = newToken();
   await sql`delete from auth_tokens where user_id = ${userId} and kind = ${kind}`;
   await sql`
-    insert into auth_tokens (user_id, kind, token_hash, expires_at)
-    values (${userId}, ${kind}, ${tokenDigest(token)}, ${new Date(Date.now() + TOKEN_TTL_MS[kind]).toISOString()})`;
+    insert into auth_tokens (user_id, kind, token_hash, expires_at, new_email)
+    values (${userId}, ${kind}, ${tokenDigest(token)}, ${new Date(Date.now() + TOKEN_TTL_MS[kind]).toISOString()}, ${newEmail})`;
   return token;
 }
 
@@ -77,9 +80,11 @@ export async function insertUser(sql: Tx, input: { name: string; email: string; 
 
 /**
  * Kullanıcıyı ve ilk çalışma alanını tek işlemde kurar: yönetici üyelik, ana pipeline, aşamalar, görev türleri,
- * kayıp nedenleri, deneme aboneliği. Dönen doğrulama belirteci e-postayla gönderilir.
+ * kayıp nedenleri, deneme aboneliği. Aşamalar verilmişse (tanıtım sayfasındaki kurulum) onlarla kurulur; verilmemişse
+ * pano ara aşamasız açılır ve yönetici ilk girişte kendi aşamalarını yazar. Dönen doğrulama belirteci e-postayla gönderilir.
  */
 export async function createAccount(input: NewAccount): Promise<{ userId: string; slug: string; email: string; verifyToken: string }> {
+  const stages = input.stages ?? DEFAULT_STAGES;
   const result = await db().begin(async (sql) => {
     const userId = await insertUser(sql, { name: input.name, email: input.email, password: input.password, verified: false });
     const slug = await freeSlug(sql, input.workspaceName);
@@ -87,12 +92,12 @@ export async function createAccount(input: NewAccount): Promise<{ userId: string
     const claims = JSON.stringify({ sub: userId, role: "authenticated" });
     await sql`select set_config('request.jwt.claim.sub', ${userId}, true), set_config('request.jwt.claims', ${claims}, true)`;
     const [created] = await sql<Array<{ id: string }>>`
-      select app.create_workspace(${input.workspaceName.trim()}, ${slug}, ${["İlk temas", "Görüşme", "Teklif"]}::text[], ${["Takip", "Toplantı"]}::text[]) as id`;
+      select app.create_workspace(${input.workspaceName.trim()}, ${slug}, ${stages.open.map((name) => name.trim())}::text[], ${["Takip", "Toplantı"]}::text[]) as id`;
     const ws = created.id;
     await sql`update workspaces set language = 'tr', country = 'TR', currency = 'TRY', timezone = 'Europe/Istanbul' where id = ${ws}`;
     await sql`update pipelines set name = 'Satış' where workspace_id = ${ws}`;
     await sql`
-      update stages set name = case kind when 'incoming' then 'Gelen talepler' when 'won' then 'Kazanıldı' else 'Kaybedildi' end
+      update stages set name = case kind when 'incoming' then 'Gelen talepler' when 'won' then ${stages.won.trim()} else 'Kaybedildi' end
       where workspace_id = ${ws} and kind in ('incoming', 'won', 'lost')`;
     await sql`update sources set name = 'Elle' where workspace_id = ${ws} and kind = 'manual'`;
     await sql`
@@ -184,4 +189,80 @@ export async function resetPassword(token: string, password: string): Promise<bo
     return true;
   });
   return Boolean(done);
+}
+
+/** Oturumdaki kullanıcının şifresini denetler; şifre kaydı yoksa ya da tutmuyorsa 422 wrong_password. */
+async function requirePassword(sql: Tx, userId: string, password: string): Promise<void> {
+  const [row] = await sql<Array<{ passwordHash: string | null }>>`select password_hash from user_credentials where user_id = ${userId}`;
+  if (!row?.passwordHash) {
+    await burnPassword(password);
+    throw new DataError(422, "wrong_password", "current password is wrong");
+  }
+  if (!(await verifyPassword(password, row.passwordHash))) throw new DataError(422, "wrong_password", "current password is wrong");
+}
+
+/**
+ * Profilden şifre değiştirme: eski şifre doğruysa yeni şifre yazılır ve bu tarayıcı dışındaki bütün oturumlar kapanır
+ * (şifre çalınmış olabilir). keepSession bu tarayıcının oturum özetidir; geliştirme oturumunda null olabilir.
+ */
+export async function changePassword(userId: string, current: string, next: string, keepSession: string | null): Promise<void> {
+  await db().begin(async (sql) => {
+    await requirePassword(sql, userId, current);
+    await sql`update user_credentials set password_hash = ${await hashPassword(next)}, updated_at = now() where user_id = ${userId}`;
+    await sql`delete from user_sessions where user_id = ${userId} and token_hash is distinct from ${keepSession}`;
+  });
+}
+
+/**
+ * E-posta değiştirme isteği: şifre doğruysa ve adres başka bir hesapta değilse, yeni adrese doğrulama bağlantısı için
+ * belirteç verir. Adres ancak bağlantı açılınca değişir; o zamana kadar eski adresle giriş sürer.
+ */
+export async function requestEmailChange(userId: string, password: string, emailInput: string): Promise<{ token: string; email: string; name: string }> {
+  const email = emailInput.trim().toLowerCase();
+  const result = await db().begin(async (sql) => {
+    await requirePassword(sql, userId, password);
+    const [me] = await sql<Array<{ email: string; name: string }>>`select email, full_name as name from profiles where id = ${userId}`;
+    if (!me) throw new DataError(401, "unauthenticated");
+    if (me.email.toLowerCase() === email) throw new DataError(422, "email_same", "this is already your email");
+    const [taken] = await sql`select 1 from auth.users where lower(email) = ${email} and id <> ${userId}`;
+    if (taken) throw new DataError(409, "email_taken", "an account with this email already exists");
+    return { token: await issueToken(sql, userId, "email", email), email, name: me.name };
+  });
+  return result as { token: string; email: string; name: string };
+}
+
+/**
+ * Yeni adrese giden bağlantıyı kullanır: adres değişir ve doğrulanmış sayılır. Eski adres bilgilendirme iletisi için
+ * döner. Belirteç geçersizse ya da adres bu arada başka bir hesaba geçtiyse null.
+ */
+export async function confirmEmailChange(token: string): Promise<{ oldEmail: string; email: string; name: string } | null> {
+  const result = await db().begin(async (sql) => {
+    const [row] = await sql<Array<{ userId: string; newEmail: string | null }>>`
+      update auth_tokens set used_at = now()
+      where token_hash = ${tokenDigest(token)} and kind = 'email' and used_at is null and expires_at > now()
+      returning user_id, new_email`;
+    if (!row?.newEmail) return null;
+    const email = row.newEmail.toLowerCase();
+    const [taken] = await sql`select 1 from auth.users where lower(email) = ${email} and id <> ${row.userId}`;
+    if (taken) return null;
+    const [me] = await sql<Array<{ email: string; name: string }>>`select email, full_name as name from profiles where id = ${row.userId}`;
+    await sql`update auth.users set email = ${email} where id = ${row.userId}`;
+    await sql`update profiles set email = ${email} where id = ${row.userId}`;
+    await sql`update user_credentials set email_verified_at = now(), updated_at = now() where user_id = ${row.userId}`;
+    return { oldEmail: me.email, email, name: me.name };
+  });
+  return result as { oldEmail: string; email: string; name: string } | null;
+}
+
+/** Bu tarayıcı dışındaki açık oturumların sayısı. */
+export async function otherSessionCount(userId: string, current: string | null): Promise<number> {
+  const [row] = await db()<Array<{ count: number }>>`
+    select count(*)::int as count from user_sessions where user_id = ${userId} and expires_at > now() and token_hash is distinct from ${current}`;
+  return row?.count ?? 0;
+}
+
+/** "Diğer cihazlardan çık": bu tarayıcı dışındaki bütün oturumlar kapanır. Kapanan oturum sayısını döndürür. */
+export async function endOtherSessions(userId: string, current: string | null): Promise<number> {
+  const rows = await db()`delete from user_sessions where user_id = ${userId} and token_hash is distinct from ${current} returning id`;
+  return rows.length;
 }

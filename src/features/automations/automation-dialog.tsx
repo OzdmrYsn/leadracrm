@@ -1,37 +1,38 @@
 "use client";
 
-import { useState, type FormEvent, type RefObject } from "react";
+import { useId, useState, type FormEvent, type RefObject } from "react";
 import { TriangleAlert } from "lucide-react";
-import { Button, ToggleButton } from "@/components/ui/button";
+import { Button, segmentClass, segmentRail } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { Notice } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
-import { Dialog } from "@/components/ui/overlay";
+import { Dialog, DialogClose } from "@/components/ui/overlay";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/toggle";
 import { fill, useI18n } from "@/i18n";
 import { errorText } from "@/lib/errors";
 import { useCreateAutomation, useUpdateAutomation } from "@/lib/hooks";
-import type { Automation, AutomationAction, AutomationEvent, Id, Pipeline, Session, Stage, Tag } from "@/lib/types";
+import type { Automation, AutomationAction, AutomationEvent, AutomationInput, Id, Pipeline, Session, Stage, Tag } from "@/lib/types";
 import { DUE_OPTIONS, dueLabel } from "./summary";
 
 type Kind = AutomationAction["kind"];
 const KINDS: Kind[] = ["change_responsible", "add_task", "change_stage", "edit_tags"];
 const LEAD = "lead";
 
-/** Seçenekleri işaret kutularıyla seçtirir. */
+/** Seçenekleri işaret kutularıyla seçtirir: ince çerçeveli bir kutuda, satırlar arası çizgiyle. */
 function CheckList({ legend, items, selected, onChange }: { legend: string; items: Array<{ id: Id; name: string }>; selected: Id[]; onChange: (next: Id[]) => void }) {
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="pb-1 text-sm font-medium text-fg">{legend}</legend>
-      <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
+    <fieldset className="flex min-w-0 flex-col gap-1.5">
+      <legend className="pb-1.5 text-sm font-medium text-fg">{legend}</legend>
+      <ul className="flex max-h-44 flex-col divide-y overflow-y-auto rounded-md border bg-bg">
         {items.map((item) => (
           <li key={item.id}>
-            <label className="flex cursor-pointer items-center gap-2 rounded-sm px-1 py-1 text-sm text-fg hover:bg-surface">
+            <label className="flex min-h-9 cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm text-fg transition-colors hover:bg-surface">
               <Checkbox
                 checked={selected.includes(item.id)}
                 onCheckedChange={(checked) => onChange(checked === true ? [...selected, item.id] : selected.filter((id) => id !== item.id))}
               />
-              {item.name}
+              <span className="min-w-0 truncate">{item.name}</span>
             </label>
           </li>
         ))}
@@ -41,46 +42,54 @@ function CheckList({ legend, items, selected, onChange }: { legend: string; item
 }
 
 function AutomationForm({
-  ws,
+  formId,
+  create,
+  update,
   session,
   pipeline,
   stage,
   automation,
+  preset,
   tags,
   onDone,
 }: {
-  ws: string;
+  formId: string;
+  create: ReturnType<typeof useCreateAutomation>;
+  update: ReturnType<typeof useUpdateAutomation>;
   session: Session;
   pipeline: Pipeline;
   stage: Stage;
   automation?: Automation;
+  /** Hazır tarif: yeni tetikleyicinin alanları bununla dolu açılır; kayıt yine yeni tetikleyici olarak yapılır. */
+  preset?: AutomationInput;
   tags: Tag[];
   onDone: () => void;
 }) {
   const { t } = useI18n();
-  const create = useCreateAutomation(ws);
-  const update = useUpdateAutomation(ws);
   const a = t.automations;
+  const modeId = useId();
   // Gelen talepler aşamasına lead taşınamaz; orada yalnız "oluşturuldu" olayı anlamlıdır.
   const events: AutomationEvent[] = stage.kind === "incoming" ? ["lead_created"] : ["lead_created", "stage_entered"];
   const targets = pipeline.stages.filter((item) => item.kind !== "incoming" && item.id !== stage.id).sort((x, y) => x.sort - y.sort);
   const current = automation;
+  // Alanların ilk değerleri: düzenlenen tetikleyici, yoksa seçilen tarif.
+  const seed: AutomationAction & { onEvent?: AutomationEvent } | undefined = automation ?? preset;
 
-  const [onEvent, setOnEvent] = useState<AutomationEvent>(current?.onEvent ?? "lead_created");
-  const [kind, setKind] = useState<Kind>(current?.kind ?? "change_responsible");
-  const [mode, setMode] = useState<"user" | "round_robin">(current?.kind === "change_responsible" ? current.settings.mode : "round_robin");
-  const [userId, setUserId] = useState<Id>(current?.kind === "change_responsible" && current.settings.mode === "user" ? current.settings.userId : session.user.id);
+  const [onEvent, setOnEvent] = useState<AutomationEvent>(seed?.onEvent ?? "lead_created");
+  const [kind, setKind] = useState<Kind>(seed?.kind ?? "change_responsible");
+  const [mode, setMode] = useState<"user" | "round_robin">(seed?.kind === "change_responsible" ? seed.settings.mode : "round_robin");
+  const [userId, setUserId] = useState<Id>(seed?.kind === "change_responsible" && seed.settings.mode === "user" ? seed.settings.userId : session.user.id);
   const [userIds, setUserIds] = useState<Id[]>(
-    current?.kind === "change_responsible" && current.settings.mode === "round_robin" ? current.settings.userIds : session.users.map((user) => user.id),
+    seed?.kind === "change_responsible" && seed.settings.mode === "round_robin" ? seed.settings.userIds : session.users.map((user) => user.id),
   );
-  const task = current?.kind === "add_task" ? current.settings : null;
+  const task = seed?.kind === "add_task" ? seed.settings : null;
   const [typeId, setTypeId] = useState<Id>(task?.typeId ?? session.taskTypes[0]?.id ?? "");
   const [text, setText] = useState(task?.text ?? "");
   const [due, setDue] = useState(String(task?.dueInMinutes ?? 1440));
   const [responsible, setResponsible] = useState<string>(task?.responsible ?? LEAD);
-  const [targetId, setTargetId] = useState<Id>(current?.kind === "change_stage" ? current.settings.stageId : (targets[0]?.id ?? ""));
-  const [add, setAdd] = useState<Id[]>(current?.kind === "edit_tags" ? current.settings.add : []);
-  const [remove, setRemove] = useState<Id[]>(current?.kind === "edit_tags" ? current.settings.remove : []);
+  const [targetId, setTargetId] = useState<Id>(seed?.kind === "change_stage" ? seed.settings.stageId : (targets[0]?.id ?? ""));
+  const [add, setAdd] = useState<Id[]>(seed?.kind === "edit_tags" ? seed.settings.add : []);
+  const [remove, setRemove] = useState<Id[]>(seed?.kind === "edit_tags" ? seed.settings.remove : []);
   const [error, setError] = useState<string | null>(null);
 
   function action(): AutomationAction | string {
@@ -115,7 +124,7 @@ function AutomationForm({
   const dueOptions = [...new Set([...DUE_OPTIONS, Number(due)])].sort((x, y) => x - y);
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5">
       {error ? (
         <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
           {error}
@@ -130,86 +139,86 @@ function AutomationForm({
           options={events.map((item) => ({ value: item, label: a.events[item] }))}
         />
       </Field>
-      <Field id="automation-kind" label={a.action}>
-        <Select id="automation-kind" value={kind} onValueChange={(next) => setKind(next as Kind)} options={KINDS.map((item) => ({ value: item, label: a.kinds[item] }))} />
-      </Field>
 
-      {kind === "change_responsible" ? (
-        <>
-          <div role="group" aria-label={a.mode} className="flex gap-1">
-            <ToggleButton pressed={mode === "round_robin"} onClick={() => setMode("round_robin")}>
-              {a.modeRoundRobin}
-            </ToggleButton>
-            <ToggleButton pressed={mode === "user"} onClick={() => setMode("user")}>
-              {a.modeUser}
-            </ToggleButton>
-          </div>
-          {mode === "user" ? (
-            <Field id="automation-user" label={a.user}>
-              <Select id="automation-user" value={userId} onValueChange={setUserId} options={session.users.map((user) => ({ value: user.id, label: user.name }))} />
-            </Field>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <CheckList legend={a.users} items={session.users} selected={userIds} onChange={setUserIds} />
-              <p className="text-xs text-muted">{a.usersHint}</p>
+      {/* Eylem ve ayarları tek bir gri kutuda: önce ne yapılacağı, altında o eylemin ayrıntıları. */}
+      <div className="flex flex-col gap-4 rounded-lg border bg-surface p-4">
+        <Field id="automation-kind" label={a.action}>
+          <Select id="automation-kind" value={kind} onValueChange={(next) => setKind(next as Kind)} options={KINDS.map((item) => ({ value: item, label: a.kinds[item] }))} />
+        </Field>
+
+        {kind === "change_responsible" ? (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <span id={modeId} className="text-sm font-medium text-fg">
+                {a.mode}
+              </span>
+              <div role="group" aria-labelledby={modeId} className={cn(segmentRail, "self-start")}>
+                <button type="button" aria-pressed={mode === "round_robin"} className={segmentClass(mode === "round_robin")} onClick={() => setMode("round_robin")}>
+                  {a.modeRoundRobin}
+                </button>
+                <button type="button" aria-pressed={mode === "user"} className={segmentClass(mode === "user")} onClick={() => setMode("user")}>
+                  {a.modeUser}
+                </button>
+              </div>
             </div>
-          )}
-        </>
-      ) : null}
+            {mode === "user" ? (
+              <Field id="automation-user" label={a.user}>
+                <Select id="automation-user" value={userId} onValueChange={setUserId} options={session.users.map((user) => ({ value: user.id, label: user.name }))} />
+              </Field>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <CheckList legend={a.users} items={session.users} selected={userIds} onChange={setUserIds} />
+                <p className="text-xs text-muted">{a.usersHint}</p>
+              </div>
+            )}
+          </>
+        ) : null}
 
-      {kind === "add_task" ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="automation-task-type" label={a.taskType}>
-              <Select id="automation-task-type" value={typeId} onValueChange={setTypeId} options={session.taskTypes.map((type) => ({ value: type.id, label: type.name }))} />
+        {kind === "add_task" ? (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="automation-task-type" label={a.taskType}>
+                <Select id="automation-task-type" value={typeId} onValueChange={setTypeId} options={session.taskTypes.map((type) => ({ value: type.id, label: type.name }))} />
+              </Field>
+              <Field id="automation-task-due" label={a.taskDue}>
+                <Select id="automation-task-due" value={due} onValueChange={setDue} options={dueOptions.map((minutes) => ({ value: String(minutes), label: dueLabel(minutes, t) }))} />
+              </Field>
+            </div>
+            <Field id="automation-task-text" label={a.taskText}>
+              <Input id="automation-task-text" value={text} onChange={(event) => setText(event.target.value)} placeholder={t.tasks.textPlaceholder} maxLength={2000} />
             </Field>
-            <Field id="automation-task-due" label={a.taskDue}>
-              <Select id="automation-task-due" value={due} onValueChange={setDue} options={dueOptions.map((minutes) => ({ value: String(minutes), label: dueLabel(minutes, t) }))} />
+            <Field id="automation-task-responsible" label={a.taskResponsible}>
+              <Select
+                id="automation-task-responsible"
+                value={responsible}
+                onValueChange={setResponsible}
+                options={[{ value: LEAD, label: a.leadResponsible }, ...session.users.map((user) => ({ value: user.id, label: user.name }))]}
+              />
             </Field>
-          </div>
-          <Field id="automation-task-text" label={a.taskText}>
-            <Input id="automation-task-text" value={text} onChange={(event) => setText(event.target.value)} placeholder={t.tasks.textPlaceholder} maxLength={2000} />
-          </Field>
-          <Field id="automation-task-responsible" label={a.taskResponsible}>
+          </>
+        ) : null}
+
+        {kind === "change_stage" ? (
+          <Field id="automation-target" label={a.targetStage}>
             <Select
-              id="automation-task-responsible"
-              value={responsible}
-              onValueChange={setResponsible}
-              options={[{ value: LEAD, label: a.leadResponsible }, ...session.users.map((user) => ({ value: user.id, label: user.name }))]}
+              id="automation-target"
+              value={targetId}
+              onValueChange={setTargetId}
+              options={targets.map((item) => ({ value: item.id, label: item.name, swatch: `--stage-${item.color}` }))}
             />
           </Field>
-        </>
-      ) : null}
+        ) : null}
 
-      {kind === "change_stage" ? (
-        <Field id="automation-target" label={a.targetStage}>
-          <Select
-            id="automation-target"
-            value={targetId}
-            onValueChange={setTargetId}
-            options={targets.map((item) => ({ value: item.id, label: item.name, swatch: `--stage-${item.color}` }))}
-          />
-        </Field>
-      ) : null}
-
-      {kind === "edit_tags" ? (
-        tags.length === 0 ? (
-          <p className="text-sm text-muted">{a.noTags}</p>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <CheckList legend={a.tagsAdd} items={tags} selected={add} onChange={(next) => (setAdd(next), setRemove(remove.filter((id) => !next.includes(id))))} />
-            <CheckList legend={a.tagsRemove} items={tags} selected={remove} onChange={(next) => (setRemove(next), setAdd(add.filter((id) => !next.includes(id))))} />
-          </div>
-        )
-      ) : null}
-
-      <div className="flex justify-end gap-2 pt-2">
-        <Button variant="ghost" onClick={onDone}>
-          {t.common.cancel}
-        </Button>
-        <Button type="submit" variant="primary" loading={create.isPending || update.isPending}>
-          {current ? t.common.save : a.submit}
-        </Button>
+        {kind === "edit_tags" ? (
+          tags.length === 0 ? (
+            <p className="text-sm text-muted">{a.noTags}</p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <CheckList legend={a.tagsAdd} items={tags} selected={add} onChange={(next) => (setAdd(next), setRemove(remove.filter((id) => !next.includes(id))))} />
+              <CheckList legend={a.tagsRemove} items={tags} selected={remove} onChange={(next) => (setRemove(next), setAdd(add.filter((id) => !next.includes(id))))} />
+            </div>
+          )
+        ) : null}
       </div>
     </form>
   );
@@ -222,6 +231,7 @@ export function AutomationDialog({
   pipeline,
   stage,
   automation,
+  preset,
   tags,
   open,
   onOpenChange,
@@ -232,12 +242,17 @@ export function AutomationDialog({
   pipeline: Pipeline;
   stage: Stage;
   automation?: Automation;
+  preset?: AutomationInput;
   tags: Tag[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const { t } = useI18n();
+  const formId = useId();
+  // Gönderim durumu pencerede tutulur: düğmeler pencerenin alt şeridindedir, form'a id ile bağlanır.
+  const create = useCreateAutomation(ws);
+  const update = useUpdateAutomation(ws);
   return (
     <Dialog
       title={automation ? t.automations.editTitle : t.automations.newTitle}
@@ -246,8 +261,29 @@ export function AutomationDialog({
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button variant="ghost">{t.common.cancel}</Button>
+          </DialogClose>
+          <Button type="submit" form={formId} variant="primary" loading={create.isPending || update.isPending}>
+            {automation ? t.common.save : t.automations.submit}
+          </Button>
+        </>
+      }
     >
-      <AutomationForm ws={ws} session={session} pipeline={pipeline} stage={stage} automation={automation} tags={tags} onDone={() => onOpenChange(false)} />
+      <AutomationForm
+        formId={formId}
+        create={create}
+        update={update}
+        session={session}
+        pipeline={pipeline}
+        stage={stage}
+        automation={automation}
+        preset={preset}
+        tags={tags}
+        onDone={() => onOpenChange(false)}
+      />
     </Dialog>
   );
 }

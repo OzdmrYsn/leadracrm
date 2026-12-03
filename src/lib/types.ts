@@ -1,6 +1,7 @@
 // Ekranların ve API'nin paylaştığı veri biçimleri.
 // Sahte veri katmanı da gerçek (Supabase) veri katmanı da bu biçimleri döndürür.
 import type { Subscription } from "./billing";
+import type { CardFieldKey } from "./card-fields";
 import type { StageColor } from "@/components/ui/tag";
 
 export type Id = string;
@@ -26,6 +27,9 @@ export type InvitationPreview = { workspaceName: string; email: string; name: st
 
 export type LossReason = { id: Id; name: string };
 
+/** Sohbet şablonu: hazır yanıt. Gövdedeki {ad}, {kişi}, {temsilci}, {işletme} eklenirken doldurulur. */
+export type ChatTemplate = { id: Id; name: string; body: string; updatedAt: string };
+
 export type Session = {
   user: User;
   /** Oturumdaki kullanıcının yetkileri. Ekran bunlarla yalnız neyi göstereceğine karar verir; kuralı sunucu uygular. */
@@ -42,6 +46,9 @@ export type Session = {
   lossReasons: LossReason[];
 };
 
+/** İlk kurulum listesi: her adım tamamlandı mı (gerçek veriden okunur). */
+export type SetupProgress = { pipeline: boolean; source: boolean; team: boolean; automation: boolean; lead: boolean };
+
 export type EntityType = "lead" | "contact" | "company";
 
 /* ---------- özel alanlar ---------- */
@@ -56,6 +63,8 @@ export type CustomField = {
   /** Yalnız select ve multiselect. */
   options: Array<{ id: Id; label: string }>;
   sort: number;
+  /** Yalnız lead alanlarında: lead bu aşamalara taşınmadan önce alanın dolu olması gerekir. */
+  requiredStageIds: Id[];
 };
 
 /** text, url: metin · numeric: sayı · checkbox: boolean · select: seçenek kimliği · multiselect: kimlik dizisi · date: yyyy-aa-gg. */
@@ -64,12 +73,14 @@ export type CustomValues = Record<Id, CustomValue>;
 
 export type Stage = { id: Id; pipelineId: Id; name: string; kind: StageKind; color: StageColor; sort: number };
 
-export type Pipeline = { id: Id; name: string; isMain: boolean; incomingEnabled: boolean; stages: Stage[] };
+/** cardFields: panodaki kartta görünen bilgiler (lib/card-fields). */
+export type Pipeline = { id: Id; name: string; isMain: boolean; incomingEnabled: boolean; cardFields: CardFieldKey[]; stages: Stage[] };
 
 /** count: etiketi taşıyan (silinmemiş) lead sayısı; yalnız etiket listesinde dolu gelir. */
 export type Tag = { id: Id; name: string; color?: StageColor; count?: number };
 
-export type ContactHandle = { kind: "phone" | "email" | "telegram" | "whatsapp"; value: string };
+/** Telefon, e-posta ya da bir kanaldaki kimlik. Site sohbetinde değer ziyaretçinin rastgele kimliğidir; ekranda gösterilmez. */
+export type ContactHandle = { kind: "phone" | "email" | ChannelKind; value: string };
 
 export type UserRef = { id: Id; name: string };
 
@@ -148,8 +159,9 @@ export type LeadFilter = {
   query?: string;
   /** "me", "none" ya da bir kullanıcı kimliği. */
   responsible?: string;
-  /** Seçili etiketlerden en az birini taşıyanlar. */
+  /** Seçili etiketlerden en az birini (tagMode "all" ise hepsini) taşıyanlar. */
   tagIds?: Id[];
+  tagMode?: "any" | "all";
   noTask?: boolean;
   unread?: boolean;
   /** Yalnız liste: tek bir aşama. */
@@ -179,6 +191,15 @@ export type LeadSummary = {
   tags: Tag[];
   responsible: { id: Id; name: string } | null;
   updatedAt: string;
+  createdAt: string;
+  /** Ana kişinin ilk telefonu (yoksa WhatsApp numarası) ve ilk e-postası; kartta yalnız seçilirse görünür. */
+  phone: string | null;
+  email: string | null;
+  /** Lead'in geldiği kaynağın adı (Elle, Telegram botu, web formu ...). */
+  sourceName: string | null;
+  /** Lead'in ve ana kişinin özel alan değerleri; kartta seçilen alanlar buradan okunur. */
+  custom: CustomValues;
+  contactCustom: CustomValues;
 };
 
 /** Seçili lead'lere toplu uygulanan işlem. */
@@ -210,7 +231,19 @@ export type Channel = {
   /** Kanaldan gelen son bildirimin zamanı. */
   lastEventAt: string | null;
   connectedAt: string | null;
+  /** Yalnız site sohbeti: yerleştirme kodundaki açık kimlik, karşılama metni ve pencerenin açık olup olmadığı. */
+  widget?: { id: string; greeting: string; enabled: boolean };
 };
+
+/* ---------- site sohbet penceresi (ziyaretçinin gördüğü) ---------- */
+
+export type WidgetConfig = { title: string; greeting: string };
+
+/** direction "in": ziyaretçinin yazdığı; "out": ekibin yanıtı. author: yanıtı yazanın ilk adı. */
+export type WidgetMessage = { id: Id; direction: "in" | "out"; body: string; author: string | null; createdAt: string };
+
+/** Bildirim adresi hizmetin panelinde elle girilen kanalda bağlanınca bir kez dönen bilgiler. */
+export type ChannelSetup = { webhookUrl: string; verifyToken: string };
 
 export type Conversation = {
   id: Id;
@@ -241,7 +274,15 @@ export type Message = {
   errorCode: string | null;
   clientToken: string | null;
   createdAt: string;
+  /** Mesajın eki (görsel ya da dosya); yoksa null. Dosya oturumla korunan adresten indirilir. */
+  file: MessageFile | null;
 };
+
+/** Sohbet eki. kind görselde "picture", diğerlerinde "file". */
+export type MessageFile = { id: Id; name: string; mime: string; size: number; kind: "picture" | "file" };
+
+/** Ek gönderebilen kanallar (örnek verinin kanalları da). Diğerlerinde ek düğmesi görünmez. */
+export const ATTACHMENT_CHANNELS: readonly ChannelKind[] = ["telegram", "whatsapp"];
 
 export type Note = { id: Id; leadId: Id; body: string; authorName: string; createdAt: string };
 
@@ -435,7 +476,7 @@ export type AutomationInput = AutomationAction & { stageId: Id; onEvent: Automat
 export type Intake = {
   id: Id;
   name: string;
-  kind: "generic" | "google_sheets";
+  kind: "generic" | "google_sheets" | "form";
   /** Katalogdaki kaynak: hangi kurulum yönergesinin ve hangi adın gösterileceğini belirler. */
   provider: IntakeProvider;
   pipelineId: Id;
@@ -445,11 +486,37 @@ export type Intake = {
   lastReceivedAt: string | null;
   lastError: string | null;
   createdAt: string;
+  /** Yalnız web formunda: barındırılan sayfanın açık kimliği (/f/<publicId>). */
+  publicId: string | null;
+  /** Yalnız web formunda: formun tanımı. */
+  form: WebForm | null;
 };
 
-export type IntakeProvider = "generic" | "google_sheets" | "google_forms" | "zapier" | "make" | "n8n";
+export type IntakeProvider = "generic" | "google_sheets" | "google_forms" | "zapier" | "make" | "n8n" | "web_form";
 
-export type IntakeInput = { name: string; kind: Intake["kind"]; provider?: IntakeProvider; stageId: Id; tagId?: Id | null };
+export type IntakeInput = { name: string; kind: Intake["kind"]; provider?: IntakeProvider; stageId: Id; tagId?: Id | null; form?: WebForm };
+
+/* ---------- web formu ---------- */
+
+/** Formda sorulabilecek bilgiler: kişinin bilgileri, serbest mesaj ve lead'in özel alanları ("custom:<alan kimliği>"). */
+export type WebFormFieldKey = "contact" | "phone" | "email" | "company" | "message" | `custom:${string}`;
+
+export type WebFormField = { key: WebFormFieldKey; label: string; required: boolean };
+
+export type WebForm = {
+  title: string;
+  intro: string;
+  fields: WebFormField[];
+  submitLabel: string;
+  successMessage: string;
+};
+
+/** Barındırılan form sayfasının gördüğü tanım. Seçmeli özel alanların seçenekleri eklenir; başka hiçbir kayıt bilgisi gitmez. */
+export type PublicWebForm = Omit<WebForm, "fields"> & {
+  workspaceName: string;
+  isActive: boolean;
+  fields: Array<WebFormField & { type: "text" | "email" | "tel" | "textarea" | "number" | "date" | "url" | "select" | "checkbox"; options?: string[] }>;
+};
 
 /* ---------- Google hesabıyla bağlanan tablolar ---------- */
 
@@ -476,4 +543,4 @@ export type SheetLink = {
 
 export type SheetLinkInput = { accountId: Id; spreadsheetId: string; sheetId: number; name: string; stageId: Id; tagId?: Id | null; importExisting?: boolean };
 
-export type ApiErrorBody = { error: { code: string; message: string } };
+export type ApiErrorBody = { error: { code: string; message: string; fields?: Record<string, string> } };

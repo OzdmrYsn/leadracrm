@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { propLabel, propRow } from "@/components/app/record";
+import { cn } from "@/components/ui/cn";
 import { fill, useI18n } from "@/i18n";
 import type { Id } from "@/lib/types";
 import { CompanyPicker } from "./company-picker";
@@ -23,27 +25,28 @@ export function CompanyBlock({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-1">
-      <h2 className="text-xs text-muted">{t.company.label}</h2>
+    <div className={cn(propRow, "items-start")}>
+      <h2 className={propLabel}>{t.company.label}</h2>
       {company ? (
-        <div className="flex flex-col items-start gap-2">
-          <Link href={`/w/${ws}/companies/${company.id}`} className="max-w-full rounded-sm text-sm font-semibold break-words text-accent underline-offset-2 hover:underline">
+        <div className="flex min-w-0 flex-col items-start gap-1.5 py-1.5">
+          <Link href={`/w/${ws}/companies/${company.id}`} className="max-w-full rounded-sm text-sm font-semibold break-words text-fg underline decoration-border-strong underline-offset-4 hover:decoration-fg">
             {company.name}
           </Link>
-          <div className="flex flex-wrap gap-2">
+          <div className="-ml-2 flex flex-wrap gap-0.5">
             <CompanyPicker
               ws={ws}
               locale={locale}
               onPick={(companyId) => onChange(companyId)}
               trigger={
-                <Button size="sm" disabled={disabled}>
+                <Button variant="ghost" tone="muted" size="sm" className="h-7" disabled={disabled}>
                   {t.company.change}
                 </Button>
               }
             />
             <Button
-              variant="ghost"
+              variant="ghost" tone="muted"
               size="sm"
+              className="h-7"
               disabled={disabled}
               aria-label={fill(t.company.unlinkLabel, { name: company.name })}
               onClick={() => void onChange(null).catch(() => undefined)}
@@ -53,14 +56,14 @@ export function CompanyBlock({
           </div>
         </div>
       ) : (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-muted">{t.company.none}</p>
+        <div className="flex flex-col items-start gap-1 py-0.5">
+          <p className="sr-only">{t.company.none}</p>
           <CompanyPicker
             ws={ws}
             locale={locale}
             onPick={(companyId) => onChange(companyId)}
             trigger={
-              <Button size="sm" icon={<Building2 aria-hidden />}>
+              <Button variant="ghost" tone="muted" size="sm" className="-ml-2" icon={<Building2 aria-hidden />}>
                 {t.company.link}
               </Button>
             }

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Clock3, Code, Info, Plus, RefreshCw, Trash2, TriangleAlert, UserRoundCheck } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Clock3, Code, ExternalLink, Info, Pencil, Plus, RefreshCw, Trash2, TriangleAlert, UserRoundCheck } from "lucide-react";
 import { ScreenHeader } from "@/components/app/shell";
 import { Button, buttonClass } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
@@ -17,49 +17,54 @@ import { formatAgo } from "@/lib/format";
 import { useChannels, useDeleteIntake, useGoogle, useIntakes, useInspectSheet, useNow, useRotateIntake, useSession, useSheetLinks, useSyncSheetLink, useTags, useUpdateIntake } from "@/lib/hooks";
 import type { Channel, ChannelKind, Intake } from "@/lib/types";
 import { PLANNED_SOURCES, READY_SOURCES, sourceOf, type SourceDef } from "./catalog";
-import { ChannelConnectDialog, ChannelDisconnectDialog, ChannelRows } from "./channels-section";
+import { ChannelConnectDialog, ChannelDisconnectDialog, ChannelRows, connectedActions, connectedMark, connectedMeta, connectedRow, connectedTitle } from "./channels-section";
+import { LiveChatSettingsDialog } from "./livechat-section";
 import { ConnectForm, SecretPanel, type Secret } from "./connect-dialog";
-import { SourceGlyph } from "./source-glyph";
+import { SourceMark } from "./source-glyph";
+import { FormDialog } from "@/features/forms/form-dialog";
 import { pickSpreadsheet, SheetConnect, type SheetDraft } from "./sheet-connect";
 
 /** method: Google Sheets için bağlama yolu (Google hesabı ya da yapıştırılan kod); seçilmeden önce null. */
 type Open = { type: "connect"; source: SourceDef; method: "google" | "script" | null } | { type: "secret"; secret: Secret } | { type: "rotate"; intake: Intake } | { type: "delete"; intake: Intake } | null;
 
-/** Kaynağın renkli simgesi. Renk kaynağa aittir (catalog.ts); üstündeki simge beyazdır. */
-function Mark({ source, size = "md" }: { source: SourceDef; size?: "md" | "lg" }) {
+/**
+ * Katalog karosu: işaret, ad, ne işe yaradığı ve eylem (ya da "Sırada" rozeti). Geniş ekranda işaret ve eylem üstte, ad ve
+ * açıklama altta; telefonda ad işaretin yanına çıkar, karo kısalır. Okuma sırası her zaman ad, açıklama, eylemdir.
+ * Eylemi olan karonun tamamı tıklanır (düğmenin tıklama alanı karoya yayılır) ve üstüne gelince hafifçe kalkar.
+ */
+function SourceTile({ source, name, body, note, action }: { source: SourceDef; name: string; body: string; note?: string; action: ReactNode }) {
+  const interactive = source.action.type !== "planned" && action !== null;
   return (
-    <span
-      aria-hidden
-      className={size === "lg" ? "flex size-12 shrink-0 items-center justify-center rounded-lg text-on-accent [&_svg]:size-6" : "flex size-9 shrink-0 items-center justify-center rounded-md text-on-accent [&_svg]:size-4"}
-      style={{ backgroundColor: source.tint }}
-    >
-      <SourceGlyph source={source} />
-    </span>
+    <li className={cn("relative flex items-center gap-3 bg-bg px-4 py-3", interactive && "transition-colors hover:bg-surface")}>
+      <SourceMark source={source} size="sm" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3">
+        <h3 className="shrink-0 text-sm font-semibold text-fg sm:w-44">{name}</h3>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-sm text-pretty text-muted">{body}</p>
+          {note ? <p className="text-xs text-muted">{note}</p> : null}
+        </div>
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </li>
   );
 }
 
-/** Bağlanabilen kaynağın karosu: üstte kaynağın rengiyle adı, altta ne işe yaradığı ve eylem. */
-function ReadyTile({ source, name, body, action }: { source: SourceDef; name: string; body: string; action: ReactNode }) {
+/** Bölüm başlığı: yarı kalın başlık, altında bir cümle; sağda isteğe bağlı sayı. */
+function SectionHead({ id, title, body, count }: { id: string; title: string; body?: string; count?: number }) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-lg border bg-bg shadow-card transition-[box-shadow,translate] duration-(--motion-base) hover:-translate-y-0.5 hover:shadow-lift">
-      <div className="relative flex h-28 items-end overflow-hidden px-4 pb-3 text-on-accent" style={{ backgroundColor: source.tint }}>
-        {/* Süs olarak kırpılan büyük simge yalnız genel simgelerde kullanılır; marka işareti kırpılmaz, bozulmaz. */}
-        {source.brand ? null : <SourceGlyph source={source} className="absolute -top-3 -right-3 size-28 opacity-15" strokeWidth={1.25} />}
-        {/* Beyaz kutuda işaret markanın kendi rengiyle durur. */}
-        <span
-          aria-hidden
-          className={cn("absolute top-3 left-4 flex items-center justify-center rounded-md bg-bg", source.brand ? "size-11 [&_svg]:size-6" : "size-9 [&_svg]:size-5")}
-          style={{ color: source.brand?.hex ?? source.tint }}
-        >
-          <SourceGlyph source={source} />
-        </span>
-        <h3 className="relative text-lg text-on-accent">{name}</h3>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2">
+        <h2 id={id} className="text-sm font-semibold text-fg">
+          {title}
+        </h2>
+        {count ? (
+          <span aria-hidden className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-strong px-1.5 text-xs text-muted tabular-nums">
+            {count}
+          </span>
+        ) : null}
       </div>
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <p className="text-sm text-muted">{body}</p>
-        <div className="mt-auto">{action}</div>
-      </div>
-    </li>
+      {body ? <p className="max-w-2xl text-sm text-pretty text-muted">{body}</p> : null}
+    </div>
   );
 }
 
@@ -76,6 +81,10 @@ export function SourcesScreen({ ws }: { ws: string }) {
   const [channelKind, setChannelKind] = useState<ChannelKind | null>(null);
   // Bağlantısı kesilmek üzere olan kanal (null: onay penceresi kapalı).
   const [leaving, setLeaving] = useState<Channel | null>(null);
+  // Ayarları açık olan site sohbeti penceresi (null: kapalı).
+  const [configuring, setConfiguring] = useState<Channel | null>(null);
+  // Web formu oluşturucusu: null kapalı, "new" yeni form, Intake düzenlenen form.
+  const [formEditing, setFormEditing] = useState<Intake | "new" | null>(null);
   const update = useUpdateIntake(ws);
   const rotate = useRotateIntake(ws);
   const remove = useDeleteIntake(ws);
@@ -176,42 +185,45 @@ export function SourcesScreen({ ws }: { ws: string }) {
   return (
     <>
       <ScreenHeader title={t.sources.title} />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-6 md:px-8 md:py-8">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-8 md:px-10 md:py-10">
           <div className="flex max-w-2xl flex-col gap-2">
-            <h2 className="font-display text-xl text-balance text-fg">{t.sources.lead}</h2>
+            <h2 className="text-xl text-balance text-fg">{t.sources.lead}</h2>
             <p className="text-base text-pretty text-muted">{t.sources.body}</p>
           </div>
 
-          {canEdit ? null : (
-            <Notice tone="info" icon={<Info aria-hidden />}>
-              {t.sources.adminOnly}
-            </Notice>
-          )}
-          {problem && !open ? (
-            <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
-              {problem}
-            </Notice>
-          ) : null}
-          {flash && !open ? (
-            <div role="status">
-              <Notice tone="info" icon={<Info aria-hidden />}>
-                {flash}
-              </Notice>
+          {canEdit && !problem && !flash ? null : (
+            <div className="-mt-4 flex flex-col gap-2">
+              {canEdit ? null : (
+                <Notice tone="info" icon={<Info aria-hidden />}>
+                  {t.sources.adminOnly}
+                </Notice>
+              )}
+              {problem && !open ? (
+                <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
+                  {problem}
+                </Notice>
+              ) : null}
+              {flash && !open ? (
+                <div role="status">
+                  <Notice tone="info" icon={<Info aria-hidden />}>
+                    {flash}
+                  </Notice>
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          )}
 
           <section aria-labelledby={connectedId} className="flex flex-col gap-3">
-            <h2 id={connectedId} className="text-base font-semibold text-fg">
-              {t.sources.connectedTitle}
-            </h2>
+            <SectionHead id={connectedId} title={t.sources.connectedTitle} count={intakes.isPending ? undefined : connected.length + channelItems.length} />
             {intakes.isPending ? (
-              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full rounded-xl" />
             ) : connected.length === 0 && channelItems.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border-input bg-bg px-4 py-5 text-sm text-muted">{t.intakes.none}</p>
+              <p className="rounded-xl border border-dashed border-border-strong px-4 py-6 text-sm text-muted">{t.intakes.none}</p>
             ) : (
-              <ul className="flex flex-col divide-y rounded-lg border bg-bg shadow-card">
+              <ul className="flex flex-col divide-y overflow-clip rounded-xl border">
                 <ChannelRows
+                  ws={ws}
                   channels={channelItems}
                   canEdit={canEdit}
                   now={now}
@@ -221,6 +233,13 @@ export function SourcesScreen({ ws }: { ws: string }) {
                     setFlash(null);
                     setLeaving(channel);
                   }}
+                  onConfigure={(channel, element) => {
+                    trigger.current = element;
+                    setProblem(null);
+                    setFlash(null);
+                    setConfiguring(channel);
+                  }}
+                  onError={fail}
                 />
                 {connected.map((intake) => {
                   const stage = allStages.find((item) => item.id === intake.stageId);
@@ -228,18 +247,27 @@ export function SourcesScreen({ ws }: { ws: string }) {
                   const source = sourceOf(intake.provider);
                   const link = sheetLinks.find((item) => item.intakeId === intake.id);
                   return (
-                    <li key={intake.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-                      <Mark source={source} />
-                      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
+                    <li key={intake.id} className={connectedRow}>
+                      <span className={connectedMark}>
+                        <SourceMark source={source} />
+                      </span>
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <p className={connectedTitle}>
                           <span className="break-words">{intake.name}</span>
                           <Badge>{nameOf(source)}</Badge>
                           {tag ? <TagChip color={tag.color}>{tag.name}</TagChip> : null}
                         </p>
-                        <p className="text-xs text-muted">
-                          {stage ? fill(t.intakes.target, { stage: stage.name }) : null}
-                          {" · "}
-                          {intake.lastReceivedAt ? fill(t.intakes.lastReceived, { time: formatAgo(intake.lastReceivedAt, now, t.time) }) : t.intakes.never}
+                        <p className={connectedMeta}>
+                          {stage ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span aria-hidden className="size-2 shrink-0 rounded-pill" style={{ background: `var(--stage-strong-${stage.color})` }} />
+                              {fill(t.intakes.target, { stage: stage.name })}
+                            </span>
+                          ) : null}
+                          <span className="inline-flex items-center gap-1">
+                            <Clock3 aria-hidden />
+                            {intake.lastReceivedAt ? fill(t.intakes.lastReceived, { time: formatAgo(intake.lastReceivedAt, now, t.time) }) : t.intakes.never}
+                          </span>
                         </p>
                         {link ? (
                           <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -253,14 +281,43 @@ export function SourcesScreen({ ws }: { ws: string }) {
                         {intake.lastError ? <p className="text-xs break-words text-danger">{fill(t.intakes.lastError, { error: intake.lastError })}</p> : null}
                       </div>
                       {canEdit ? (
-                        <div className="flex items-center gap-2">
+                        <div className={connectedActions}>
                           <Switch
                             checked={intake.isActive}
                             disabled={update.isPending}
                             aria-label={fill(t.intakes.activeLabel, { name: intake.name })}
                             onCheckedChange={(checked) => update.mutate({ id: intake.id, isActive: checked }, { onError: fail })}
+                            className="mr-2"
                           />
-                          {link ? (
+                          {intake.kind === "form" && intake.publicId ? (
+                            // Web formunun gizli adresi yoktur; sayfası açılır ve düzenlenir.
+                            <>
+                              <a
+                                href={`/f/${intake.publicId}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={fill(t.webForm.openLabel, { name: intake.name })}
+                                title={t.webForm.open}
+                                className={buttonClass({ variant: "ghost", size: "sm", className: "size-8 px-0" })}
+                              >
+                                <ExternalLink aria-hidden />
+                              </a>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                icon={<Pencil aria-hidden />}
+                                aria-label={fill(t.webForm.editLabel, { name: intake.name })}
+                                onClick={(event) => {
+                                  trigger.current = event.currentTarget;
+                                  setProblem(null);
+                                  setFlash(null);
+                                  setFormEditing(intake);
+                                }}
+                              >
+                                <span className="sr-only sm:not-sr-only">{t.webForm.edit}</span>
+                              </Button>
+                            </>
+                          ) : link ? (
                             // Google hesabıyla bağlı tabloda gizli adres yoktur; yerine elle eşitleme vardır.
                             <Button
                               variant="ghost"
@@ -277,7 +334,7 @@ export function SourcesScreen({ ws }: { ws: string }) {
                                 });
                               }}
                             >
-                              {t.sheets.syncNow}
+                              <span className="sr-only sm:not-sr-only">{t.sheets.syncNow}</span>
                             </Button>
                           ) : (
                             <Button
@@ -287,7 +344,7 @@ export function SourcesScreen({ ws }: { ws: string }) {
                               aria-label={fill(t.intakes.rotateLabel, { name: intake.name })}
                               onClick={(event) => show({ type: "rotate", intake }, event.currentTarget)}
                             >
-                              {t.intakes.rotate}
+                              <span className="sr-only sm:not-sr-only">{t.intakes.rotate}</span>
                             </Button>
                           )}
                           <Button variant="ghost" size="sm" iconOnly aria-label={fill(t.intakes.remove, { name: intake.name })} onClick={(event) => show({ type: "delete", intake }, event.currentTarget)}>
@@ -303,30 +360,33 @@ export function SourcesScreen({ ws }: { ws: string }) {
           </section>
 
           <section aria-labelledby={readyId} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 id={readyId} className="text-base font-semibold text-fg">
-                {t.sources.readyTitle}
-              </h2>
-              <p className="text-sm text-muted">{t.sources.readyBody}</p>
-            </div>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4">
+            <SectionHead id={readyId} title={t.sources.readyTitle} body={t.sources.readyBody} />
+            <ul className="flex flex-col divide-y overflow-hidden rounded-md border">
               {READY_SOURCES.map((source) => {
                 const name = nameOf(source);
+                // after: düğmenin tıklama alanını karonun tamamına yayar.
+                const stretch = "after:absolute after:inset-0 after:rounded-lg";
                 const action =
                   source.action.type === "import" ? (
                     canEdit ? (
-                      <Link href={`/w/${ws}/leads?import=1`} aria-label={fill(t.sources.openImportLabel, { name })} className={buttonClass({ className: "w-full" })}>
+                      <Link href={`/w/${ws}/leads?import=1`} aria-label={fill(t.sources.openImportLabel, { name })} className={buttonClass({ size: "sm", className: stretch })}>
                         {t.sources.openImport}
                         <ArrowUpRight aria-hidden />
                       </Link>
                     ) : null
                   ) : canEdit ? (
                     <Button
-                      variant="primary"
-                      className="w-full"
+                      size="sm"
+                      className={stretch}
                       icon={<Plus aria-hidden />}
                       aria-label={fill(t.sources.connectLabel, { name })}
                       onClick={(event) => {
+                        if (source.action.type === "form") {
+                          trigger.current = event.currentTarget;
+                          setProblem(null);
+                          setFlash(null);
+                          return setFormEditing("new");
+                        }
                         if (source.action.type !== "channel") return show({ type: "connect", source, method: null }, event.currentTarget);
                         trigger.current = event.currentTarget;
                         setProblem(null);
@@ -337,33 +397,25 @@ export function SourcesScreen({ ws }: { ws: string }) {
                       {t.sources.connect}
                     </Button>
                   ) : null;
-                return <ReadyTile key={source.id} source={source} name={name} body={t.sources.items[source.id].body} action={action} />;
+                return <SourceTile key={source.id} source={source} name={name} body={t.sources.items[source.id].body} action={action} />;
               })}
             </ul>
           </section>
 
           <section aria-labelledby={channelsId} className="flex flex-col gap-4">
-            <div className="flex max-w-2xl flex-col gap-1">
-              <h2 id={channelsId} className="text-base font-semibold text-fg">
-                {t.sources.channelsTitle}
-              </h2>
-              <p className="text-sm text-muted">{t.sources.channelsBody}</p>
-            </div>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-3">
+            <SectionHead id={channelsId} title={t.sources.channelsTitle} body={t.sources.channelsBody} />
+            <ul className="flex flex-col divide-y overflow-hidden rounded-md border">
               {PLANNED_SOURCES.map((source) => {
                 const item = t.sources.items[source.id];
                 return (
-                  <li key={source.id} className="flex items-start gap-3 rounded-lg border bg-bg p-4">
-                    <Mark source={source} size="lg" />
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <p className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-fg">{item.name}</span>
-                        <Badge icon={<Clock3 aria-hidden />}>{t.sources.planned}</Badge>
-                      </p>
-                      <p className="text-sm text-muted">{item.body}</p>
-                      {"need" in item ? <p className="text-xs text-muted">{item.need}</p> : null}
-                    </div>
-                  </li>
+                  <SourceTile
+                    key={source.id}
+                    source={source}
+                    name={item.name}
+                    body={item.body}
+                    note={"need" in item ? item.need : undefined}
+                    action={<Badge icon={<Clock3 aria-hidden />}>{t.sources.planned}</Badge>}
+                  />
                 );
               })}
             </ul>
@@ -371,15 +423,32 @@ export function SourcesScreen({ ws }: { ws: string }) {
         </div>
       </div>
 
+      {mainPipeline ? (
+        <FormDialog
+          ws={ws}
+          open={formEditing !== null}
+          onOpenChange={(next) => {
+            if (!next) setFormEditing(null);
+          }}
+          pipelines={pipelines}
+          defaultPipelineId={mainPipeline.id}
+          tags={leadTags}
+          intake={formEditing === "new" ? null : formEditing}
+          returnFocusTo={trigger}
+        />
+      ) : null}
+
       <ChannelConnectDialog
         ws={ws}
         kind={channelKind}
         sandbox={channelKind ? (channels.data?.sandbox[channelKind] ?? false) : false}
+        workspaceName={session.data.workspace.name}
         pipelines={pipelines}
         onClose={() => setChannelKind(null)}
         returnFocusTo={trigger}
       />
       <ChannelDisconnectDialog ws={ws} target={leaving} onClose={() => setLeaving(null)} onDone={setFlash} returnFocusTo={trigger} />
+      <LiveChatSettingsDialog ws={ws} target={configuring} onClose={() => setConfiguring(null)} onDone={setFlash} returnFocusTo={trigger} />
       <Dialog
         title={title}
         description={description}
@@ -410,7 +479,7 @@ export function SourcesScreen({ ws }: { ws: string }) {
           <Skeleton className="h-32 w-full" />
         ) : open?.type === "connect" && open.source.id === "google_sheets" && google.data?.configured && open.method === null ? (
           <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium text-fg">{t.sheets.methodTitle}</h3>
+            <h3 className="text-sm font-semibold text-fg">{t.sheets.methodTitle}</h3>
             {(
               [
                 { method: "google", icon: <UserRoundCheck aria-hidden />, title: t.sheets.methodGoogle, body: t.sheets.methodGoogleBody, recommended: true },
@@ -421,18 +490,19 @@ export function SourcesScreen({ ws }: { ws: string }) {
                 key={option.method}
                 type="button"
                 onClick={() => setOpen({ ...open, method: option.method })}
-                className="flex items-start gap-3 rounded-lg border border-border-input bg-bg p-4 text-left transition-colors hover:border-accent hover:bg-accent-soft"
+                className="group flex items-start gap-3 rounded-2xl bg-bg p-4 text-left shadow-card transition-shadow hover:shadow-lift"
               >
-                <span aria-hidden className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent [&_svg]:size-4">
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent [&_svg]:size-4">
                   {option.icon}
                 </span>
-                <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
                     {option.title}
                     {option.recommended ? <Badge tone="success">{t.sheets.recommended}</Badge> : null}
                   </span>
                   <span className="text-sm text-muted">{option.body}</span>
                 </span>
+                <ChevronRight aria-hidden className="mt-2 size-4 shrink-0 text-muted transition-[translate,color] group-hover:translate-x-0.5 group-hover:text-fg" />
               </button>
             ))}
           </div>
@@ -465,7 +535,7 @@ export function SourcesScreen({ ws }: { ws: string }) {
           <SecretPanel secret={open.secret} onDone={() => setOpen(null)} />
         ) : open?.type === "rotate" || open?.type === "delete" ? (
           <>
-            <p className="text-sm font-medium text-fg">{open.intake.name}</p>
+            <p className="rounded-lg bg-surface px-3 py-2 text-sm font-medium break-words text-fg">{open.intake.name}</p>
             {problem ? (
               <p role="alert" className="pt-2 text-xs text-danger">
                 {problem}

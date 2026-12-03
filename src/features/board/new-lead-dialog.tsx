@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent, type RefObject } from "react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Plus, TriangleAlert, UserRoundPlus } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
@@ -18,9 +19,27 @@ import type { Id, Session } from "@/lib/types";
 
 const UNASSIGNED = "none";
 
-function NewLeadForm({ ws, session, pipelineId, stageId: initialStageId, onDone }: { ws: string; session: Session; pipelineId?: Id; stageId?: Id; onDone: () => void }) {
+type CreateLead = ReturnType<typeof useCreateLead>;
+
+/** Gönder ve vazgeç düğmeleri pencerenin alt şeridindedir; forma formId ile bağlanır (Enter yine formu gönderir). */
+function NewLeadForm({
+  ws,
+  session,
+  pipelineId,
+  stageId: initialStageId,
+  formId,
+  create,
+  onDone,
+}: {
+  ws: string;
+  session: Session;
+  pipelineId?: Id;
+  stageId?: Id;
+  formId: string;
+  create: CreateLead;
+  onDone: () => void;
+}) {
   const { t } = useI18n();
-  const create = useCreateLead(ws);
   const tags = useTags(ws);
   const pipeline =
     session.pipelines.find((item) => item.id === pipelineId) ?? session.pipelines.find((item) => item.isMain) ?? session.pipelines[0];
@@ -34,8 +53,12 @@ function NewLeadForm({ ws, session, pipelineId, stageId: initialStageId, onDone 
   const [tagIds, setTagIds] = useState<Id[]>([]);
   const [errors, setErrors] = useState<{ name?: string; price?: string; form?: string }>({});
 
+  // Çift tıklama iki lead açmasın: ilk gönderim sürerken ikincisi yok sayılır (düğmenin kapanması bir çizim sonra gelir).
+  const sending = useRef(false);
+
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (sending.current) return;
     const priceMinor = parseMoney(price);
     const next: typeof errors = {};
     if (name.trim() === "") next.name = t.newLead.nameRequired;
@@ -43,6 +66,7 @@ function NewLeadForm({ ws, session, pipelineId, stageId: initialStageId, onDone 
     setErrors(next);
     if (next.name || next.price || priceMinor === null) return;
 
+    sending.current = true;
     create.mutate(
       {
         name,
@@ -55,12 +79,15 @@ function NewLeadForm({ ws, session, pipelineId, stageId: initialStageId, onDone 
       {
         onSuccess: onDone,
         onError: (error) => setErrors({ form: errorText(error, t) }),
+        onSettled: () => {
+          sending.current = false;
+        },
       },
     );
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-4">
       {errors.form ? (
         <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
           {errors.form}
@@ -111,10 +138,15 @@ function NewLeadForm({ ws, session, pipelineId, stageId: initialStageId, onDone 
         </Field>
       </div>
       {/* Kişi serbest metin değildir: var olan aranır ya da yazılan adla yenisi oluşturulur; böylece aynı kişi çoğalmaz. */}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-fg">{t.newLead.contact}</span>
-        <div className="flex flex-wrap items-center gap-2">
-          {contact ? <span className="min-w-0 truncate text-sm text-fg">{contact.name}</span> : null}
+        <div className="flex min-h-9 flex-wrap items-center gap-2">
+          {contact ? (
+            <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-fg">
+              <Avatar name={contact.name} size="sm" locale={session.workspace.locale} decorative />
+              <span className="truncate">{contact.name}</span>
+            </span>
+          ) : null}
           <ContactPicker
             ws={ws}
             locale={session.workspace.locale}
@@ -133,9 +165,9 @@ function NewLeadForm({ ws, session, pipelineId, stageId: initialStageId, onDone 
         </div>
         <p className="text-xs text-muted">{t.newLead.contactHint}</p>
       </div>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-fg">{t.lead.tags}</span>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex min-h-8 flex-wrap items-center gap-1.5">
           {(tags.data ?? [])
             .filter((tag) => tagIds.includes(tag.id))
             .map((tag) => (
@@ -153,20 +185,12 @@ function NewLeadForm({ ws, session, pipelineId, stageId: initialStageId, onDone 
             selectedIds={tagIds}
             onChange={setTagIds}
             trigger={
-              <Button variant="ghost" size="sm" icon={<Plus aria-hidden />}>
+              <Button variant="secondary" size="sm" icon={<Plus aria-hidden />}>
                 {t.tags.add}
               </Button>
             }
           />
         </div>
-      </div>
-      <div className="flex justify-end gap-2 pt-2">
-        <Button variant="ghost" onClick={onDone}>
-          {t.common.cancel}
-        </Button>
-        <Button type="submit" variant="primary" loading={create.isPending}>
-          {t.newLead.submit}
-        </Button>
       </div>
     </form>
   );
@@ -194,6 +218,8 @@ export function NewLeadDialog({
   returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const { t } = useI18n();
+  const formId = useId();
+  const create = useCreateLead(ws);
   return (
     <Dialog
       title={t.newLead.title}
@@ -202,8 +228,18 @@ export function NewLeadDialog({
       open={open}
       onOpenChange={onOpenChange}
       returnFocusTo={returnFocusTo}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} variant="primary" loading={create.isPending}>
+            {t.newLead.submit}
+          </Button>
+        </>
+      }
     >
-      <NewLeadForm ws={ws} session={session} pipelineId={pipelineId} stageId={stageId} onDone={() => onOpenChange(false)} />
+      <NewLeadForm ws={ws} session={session} pipelineId={pipelineId} stageId={stageId} formId={formId} create={create} onDone={() => onOpenChange(false)} />
     </Dialog>
   );
 }
