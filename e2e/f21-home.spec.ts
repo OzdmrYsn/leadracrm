@@ -1,4 +1,4 @@
-import { card, column, expect, expectNoA11yViolations, expectNoHorizontalOverflow, fill, gotoBoard, STAGE, t, test, WS } from "./support";
+import { card, column, expect, expectNoA11yViolations, expectNoHorizontalOverflow, fill, gotoBoard, skipOnboarding, STAGE, t, test, WS } from "./support";
 import type { Page } from "@playwright/test";
 
 const h = t.home;
@@ -52,6 +52,7 @@ test.describe("F21 Bugün ekranı ve kazanım kutlaması", () => {
     const created = await page.request.post("/api/auth/signup", { data: { name: "Yeni Kişi", email: "yeni@ornek.test", password: "uzun-bir-sifre", workspaceName: "Boş Atölye" } });
     expect(created.status()).toBe(201);
     await page.goto("/w/bos-atolye/home");
+    await skipOnboarding(page);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Yeni");
     await expect(page.getByText(h.summaryClear)).toBeVisible();
     await expect(page.getByText(h.tasksEmptyTitle)).toBeVisible();

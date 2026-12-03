@@ -45,7 +45,8 @@ export function cardContent(lead: LeadSummary, ctx: CardContext): LeadCardProps 
   const details: LeadCardDetail[] = [];
   if (on.has("phone") && lead.phone) details.push({ key: "phone", icon: <Phone />, label: t.cardFields.items.phone, value: lead.phone });
   if (on.has("email") && lead.email) details.push({ key: "email", icon: <Mail />, label: t.cardFields.items.email, value: lead.email });
-  if (on.has("source") && lead.sourceName) details.push({ key: "source", icon: <Waypoints />, label: t.cardFields.items.source, value: lead.sourceName });
+  const source = lead.sourceKind === "manual" ? t.cardFields.manualSource : lead.sourceName;
+  if (on.has("source") && source) details.push({ key: "source", icon: <Waypoints />, label: t.cardFields.items.source, value: source });
   if (on.has("created"))
     details.push({
       key: "created",

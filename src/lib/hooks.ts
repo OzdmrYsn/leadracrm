@@ -13,6 +13,8 @@ import {
 } from "@tanstack/react-query";
 import type { StageColor } from "@/components/ui/tag";
 import type { Billing, BillingPeriod } from "./billing";
+import type { OnboardingAnswers, OnboardingResult, StartChoice } from "./onboarding";
+import type { PaidPlan } from "./plans";
 import { api, ApiError } from "./api";
 import { createSerial } from "./serial";
 import type {
@@ -662,6 +664,14 @@ export function useDeleteAutomation(ws: string) {
   return useAdminMutation(ws, (id: Id) => api.delete(`${base(ws)}/automations/${id}`));
 }
 
+/** Tetikleyici koşulunda seçilebilen kaynaklar (kanallar ve lead kapıları). */
+export function useSourceOptions(ws: string) {
+  return useQuery({
+    queryKey: ["w", ws, "source-options"],
+    queryFn: () => api.get<Array<{ key: string; name: string; channelKind: ChannelKind | null }>>(`${base(ws)}/automations/sources`),
+  });
+}
+
 export function useIntakes(ws: string) {
   return useQuery({ queryKey: keys.intakes(ws), queryFn: () => api.get<Intake[]>(`${base(ws)}/intakes`), refetchInterval: 15_000 });
 }
@@ -859,6 +869,11 @@ export function useResendVerification() {
   return useMutation({ mutationFn: () => api.post<{ sent: boolean }>("/api/auth/verify/resend") });
 }
 
+/** İlk giriş sorularını kapatır; hazır ayarlar seçildiyse aşamalar ve tetikleyiciler de kurulur. */
+export function useFinishOnboarding(ws: string) {
+  return useAdminMutation(ws, (input: { answers: OnboardingAnswers | null; start: StartChoice | null }) => api.post<OnboardingResult>(`${base(ws)}/onboarding`, input));
+}
+
 /** İlk kurulum listesinin adımları; yalnız yönetici için istenir (uç da yalnız yöneticiye açıktır). */
 export function useSetupProgress(ws: string, enabled: boolean) {
   return useQuery({ queryKey: ["w", ws, "setup"], queryFn: () => api.get<SetupProgress>(`${base(ws)}/setup`), enabled });
@@ -888,11 +903,15 @@ export function useBilling(ws: string, enabled = true) {
 }
 
 export function useStartCheckout(ws: string) {
-  return useMutation({ mutationFn: (input: { seats: number; period: BillingPeriod }) => api.post<{ url: string }>(`${base(ws)}/billing/checkout`, input) });
+  return useMutation({ mutationFn: (input: { plan: PaidPlan; seats: number; period: BillingPeriod }) => api.post<{ url: string }>(`${base(ws)}/billing/checkout`, input) });
 }
 
 export function useChangeSeats(ws: string) {
   return useAdminMutation(ws, (seats: number) => api.post<void>(`${base(ws)}/billing/seats`, { seats }));
+}
+
+export function useChangePlan(ws: string) {
+  return useAdminMutation(ws, (plan: PaidPlan) => api.post<void>(`${base(ws)}/billing/plan`, { plan }));
 }
 
 export function useCancelSubscription(ws: string) {

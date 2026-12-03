@@ -7,11 +7,13 @@ import {
   type BillingPeriod,
   type Subscription,
 } from "@/lib/billing";
+import { isPaidPlan, PLAN_LIMITS, type PaidPlan } from "@/lib/plans";
 import { billingPrice } from "../billing/config";
 import { billingProvider, type BillingEvent } from "../billing/provider";
 import { asService } from "../db";
 import { DataError, isUuid } from "../errors";
 import { inWorkspace, requireAdmin, type Ctx } from "./ctx";
+import { channelCount, leadCount, leadLimit, planUse, requireFits } from "./limits";
 
 async function seatsUsed(ctx: Ctx): Promise<number> {
   const [{ used }] = await ctx.sql<Array<{ used: number }>>`
@@ -21,8 +23,8 @@ async function seatsUsed(ctx: Ctx): Promise<number> {
 
 /** Oturumdaki özet: durum, koltuk kullanımı, tarihler. Her üye görür (uyarı şeritleri bununla çizilir). */
 export async function subscriptionOf(ctx: Ctx): Promise<Subscription> {
-  const { state, readOnly, seats, period, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd } = ctx.subscription;
-  return { state, readOnly, seats, seatsUsed: await seatsUsed(ctx), period, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd };
+  const { plan, state, readOnly, seats, period, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd } = ctx.subscription;
+  return { plan, state, readOnly, seats, seatsUsed: await seatsUsed(ctx), period, trialEndsAt, currentPeriodEnd, cancelAtPeriodEnd };
 }
 
 /** Faturalandırma ekranı: abonelik, fiyat ve faturalar. Yalnız yönetici. */
@@ -32,9 +34,19 @@ export function getBilling(ws: string): Promise<Billing> {
     async (ctx) => {
       requireAdmin(ctx);
       const provider = billingProvider();
+      const usage = await ctx.system(async () => {
+        const use = await planUse(ctx.sql, ctx.ws.id);
+        return {
+          leads: await leadCount(ctx.sql, ctx.ws.id),
+          leadLimit: leadLimit(use),
+          channels: await channelCount(ctx.sql, ctx.ws.id),
+          channelLimit: PLAN_LIMITS[use.plan]?.channels ?? null,
+        };
+      });
       return {
         subscription: await subscriptionOf(ctx),
         price: billingPrice(),
+        usage,
         canPay: provider !== null,
         sandbox: provider?.sandbox ?? false,
         invoices: provider ? await provider.listInvoices(ctx.ws.id) : [],
@@ -55,11 +67,16 @@ function checkSeats(seats: number, used: number): void {
   if (seats < used) throw new DataError(422, "seats_below_members", `${used} active members need at least ${used} seats`);
 }
 
+/** Plan ve koltuk sayısı şu anki kullanıma sığıyor mu (lead ve kanal sayısı). Sayım bütün çalışma alanınındır. */
+function checkFits(ctx: Ctx, plan: PaidPlan, seats: number): Promise<void> {
+  return ctx.system(() => requireFits(ctx.sql, ctx.ws.id, { plan, seats }));
+}
+
 /**
- * Ödeme sayfasını açar. Koltuk sayısı etkin üye sayısından az olamaz. Abonelik zaten etkinse ödeme yeniden başlatılmaz:
- * koltuk sayısı ayrıca değiştirilir.
+ * Ödeme sayfasını açar. Koltuk sayısı etkin üye sayısından az olamaz; seçilen planın sınırları şu anki kullanıma
+ * sığmalıdır. Abonelik zaten etkinse ödeme yeniden başlatılmaz: plan ve koltuk ayrıca değiştirilir.
  */
-export async function startCheckout(ws: string, input: { seats: number; period: BillingPeriod }, origin: string): Promise<{ url: string }> {
+export async function startCheckout(ws: string, input: { plan: PaidPlan; seats: number; period: BillingPeriod }, origin: string): Promise<{ url: string }> {
   const provider = requireProvider();
   const target = await inWorkspace(
     ws,
@@ -67,6 +84,7 @@ export async function startCheckout(ws: string, input: { seats: number; period: 
       requireAdmin(ctx);
       if (ctx.subscription.state === "active") throw new DataError(409, "already_subscribed");
       checkSeats(input.seats, await seatsUsed(ctx));
+      await checkFits(ctx, input.plan, input.seats);
       return { workspaceId: ctx.ws.id, slug: ctx.ws.slug };
     },
     { whenReadOnly: "allow" },
@@ -74,25 +92,34 @@ export async function startCheckout(ws: string, input: { seats: number; period: 
   const price = billingPrice();
   return provider.createCheckout({
     workspaceId: target.workspaceId,
+    plan: input.plan,
     seats: input.seats,
     period: input.period,
-    amountMinor: periodTotal(price, input.seats, input.period),
+    amountMinor: periodTotal(price, input.plan, input.seats, input.period),
     currency: price.currency,
     returnUrl: `${origin}/w/${target.slug}/settings/billing`,
     origin,
   });
 }
 
-/** Etkin abonelikte koltuk sayısını değiştirir. Sonuç sağlayıcının bildirimiyle yazılır. */
-export async function changeSeats(ws: string, seats: number, origin: string): Promise<void> {
+/**
+ * Etkin abonelikte koltuk sayısını ya da planı değiştirir. Küçülen plan ya da koltuk şu anki kullanıma sığmalıdır.
+ * Sonuç sağlayıcının bildirimiyle yazılır. Kurumsal plan bu ekrandan değiştirilmez.
+ */
+export async function changeSubscription(ws: string, change: { seats?: number; plan?: PaidPlan }, origin: string): Promise<void> {
   const provider = requireProvider();
   const subscriptionId = await inWorkspace(ws, async (ctx) => {
     requireAdmin(ctx);
-    if (ctx.subscription.state !== "active" || !ctx.subscription.providerSubscriptionId) throw new DataError(409, "not_subscribed");
+    const current = ctx.subscription;
+    if (current.state !== "active" || !current.providerSubscriptionId) throw new DataError(409, "not_subscribed");
+    if (!isPaidPlan(current.plan)) throw new DataError(409, "plan_managed");
+    const seats = change.seats ?? current.seats;
+    const plan = change.plan ?? current.plan;
     checkSeats(seats, await seatsUsed(ctx));
-    return ctx.subscription.providerSubscriptionId;
+    await checkFits(ctx, plan, seats);
+    return current.providerSubscriptionId;
   });
-  await provider.updateSeats(subscriptionId, seats, origin);
+  await provider.updateSubscription(subscriptionId, change, origin);
 }
 
 /**
@@ -131,14 +158,18 @@ export function applyBillingEvent(providerId: string, event: BillingEvent): Prom
     if (workspace) {
       if (event.type === "subscription.activated" || event.type === "subscription.updated") {
         const seats = Math.min(Math.max(1, Math.trunc(event.seats ?? 1)), MAX_SEATS);
+        // Bildirim plan taşımıyorsa ücretli plan korunur; denemeden geçişte en küçük plan yazılır.
+        const plan = isPaidPlan(event.plan) ? event.plan : null;
         await sql`
           insert into subscriptions (workspace_id, provider, provider_customer_id, provider_subscription_id, plan, seats, status,
                                      current_period_end, billing_period, cancel_at_period_end)
-          values (${event.workspaceId}, ${providerId}, ${event.customerId ?? null}, ${event.subscriptionId ?? null}, 'base', ${seats}, 'active',
+          values (${event.workspaceId}, ${providerId}, ${event.customerId ?? null}, ${event.subscriptionId ?? null}, ${plan ?? "base"}, ${seats}, 'active',
                   ${event.currentPeriodEnd ?? null}, ${event.period ?? null}, ${event.cancelAtPeriodEnd ?? false})
           on conflict (workspace_id) do update set
             provider = excluded.provider, provider_customer_id = excluded.provider_customer_id,
-            provider_subscription_id = excluded.provider_subscription_id, plan = 'base', seats = excluded.seats, status = 'active',
+            provider_subscription_id = excluded.provider_subscription_id,
+            plan = coalesce(${plan}, case when subscriptions.plan in ('base', 'advanced', 'pro') then subscriptions.plan else 'base' end),
+            seats = excluded.seats, status = 'active',
             current_period_end = excluded.current_period_end, billing_period = excluded.billing_period,
             cancel_at_period_end = excluded.cancel_at_period_end`;
       } else if (event.type === "subscription.canceled") {

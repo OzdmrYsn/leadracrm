@@ -174,6 +174,13 @@ export async function expectNoHorizontalOverflow(page: Page) {
 
 export const main = (page: Page) => page.locator("#main");
 
+/** Yeni hesapta yöneticiye ilk giriş soruları açılır; bu yardımcı soruları geçer (bir daha sorulmaz). */
+export async function skipOnboarding(page: Page) {
+  const dialog = page.getByRole("dialog", { name: t.onboarding.title });
+  await dialog.getByRole("button", { name: t.onboarding.skip }).click();
+  await expect(dialog).toBeHidden();
+}
+
 /* ---------- ekran yardımcıları ---------- */
 
 export const STAGE = { incoming: "Gelen talepler", first: "İlk temas", talk: "Görüşme", offer: "Teklif", won: "Kazanıldı", lost: "Kaybedildi" } as const;

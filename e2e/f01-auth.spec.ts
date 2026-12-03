@@ -1,4 +1,4 @@
-import { expect, expectNoA11yViolations, expectNoHorizontalOverflow, fill, t, test, WS } from "./support";
+import { expect, expectNoA11yViolations, expectNoHorizontalOverflow, fill, skipOnboarding, t, test, WS } from "./support";
 import type { Browser, Page } from "@playwright/test";
 
 // Kayıt, giriş, e-posta doğrulama, şifre sıfırlama ve davet. E-postalar gerçekten gönderilmez: yerel giden kutusuna
@@ -59,6 +59,7 @@ test.describe("F01 kayıt, giriş ve çıkış", () => {
 
     await signUp(page, { name: "Gülşen Çınar", email: "gulsen@ornek.test", workspace: "Çınar Mobilya & Dekor" });
     await expect(page).toHaveURL(/\/w\/cinar-mobilya-dekor\/pipelines$/);
+    await skipOnboarding(page);
     // Hazır ara aşama yoktur: pano, aşamaların yazıldığı kurulumla açılır. Sistem aşamaları Türkçedir.
     await expect(page.getByRole("heading", { name: t.pipeline.setup.title })).toBeVisible();
     for (const stage of ["İlk temas", "Görüşme", "Teklif"]) await expect(page.getByRole("region", { name: stage })).toHaveCount(0);
@@ -102,6 +103,7 @@ test.describe("F01 kayıt, giriş ve çıkış", () => {
   test("F01-H2 çıkış yapılır; aynı e-posta ve şifreyle giriş panoya döner", async ({ page }) => {
     await signUp(page, { name: "Kaan Öz", email: "kaan@ornek.test", workspace: "Öz Atölye" });
     await expect(page).toHaveURL(/\/w\/oz-atolye\/pipelines$/);
+    await skipOnboarding(page);
 
     await page.getByRole("button", { name: fill(a.accountMenu, { name: "Kaan Öz" }) }).click();
     await page.getByRole("menuitem", { name: a.logout }).click();
@@ -330,7 +332,7 @@ test.describe("F01 kayıt, giriş ve çıkış", () => {
       expect((await page.request.get(`/api${newLink.replace("/invite/", "/invitations/")}`)).status()).toBe(200);
 
       // Koltuk: üç etkin üye + bir bekleyen davet = 4. Koltuk 4 iken ikinci davet gönderilemez.
-      const checkout = await page.request.post(`/api/w/${WS}/billing/checkout`, { data: { seats: 4, period: "month" } });
+      const checkout = await page.request.post(`/api/w/${WS}/billing/checkout`, { data: { plan: "pro", seats: 4, period: "month" } });
       const sessionId = ((await checkout.json()) as { url: string }).url.split("/").pop()!;
       await page.request.post("/api/dev/billing/settle", { data: { sessionId, paid: true } });
       expect(await code(await invite("fazla@ornek.test"))).toBe("seat_limit");

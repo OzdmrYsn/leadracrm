@@ -1,4 +1,4 @@
-import { actAs, card, column, expect, expectNoA11yViolations, fill, gotoBoard, STAGE, t, test, u, WS } from "./support";
+import { actAs, card, column, expect, expectNoA11yViolations, fill, gotoBoard, skipOnboarding, STAGE, t, test, u, WS } from "./support";
 import type { Page } from "@playwright/test";
 
 // Pano kurulumu ve kart görünümü: yeni pano hazır ara aşama olmadan açılır, aşamaları kullanıcı yazar; panodaki
@@ -26,6 +26,7 @@ test.describe("F35 pano kurulumu ve kart görünümü", () => {
     await page.getByLabel(a.workspace).fill("Kurulum Ahşap");
     await page.getByRole("button", { name: a.signupSubmit }).click();
     await expect(page).toHaveURL(/\/w\/[^/]+\/pipelines$/);
+    await skipOnboarding(page);
 
     const setup = page.getByRole("region", { name: p.title });
     await expect(setup).toBeVisible();

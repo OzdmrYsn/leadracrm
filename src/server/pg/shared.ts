@@ -78,6 +78,7 @@ type SummaryRow = {
   phone: string | null;
   email: string | null;
   sourceName: string | null;
+  sourceKind: string | null;
   custom: CustomValues;
   contactCustom: CustomValues;
 };
@@ -131,7 +132,7 @@ export async function leadSummaries(ctx: Ctx, where: Fragment, deleted = false):
       coalesce((
         select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'color', t.color) order by t.name)
         from taggings tg join tags t on t.id = tg.tag_id where tg.lead_id = l.id), '[]'::jsonb) as tags,
-      l.created_at, l.custom, coalesce(ct.custom, '{}'::jsonb) as contact_custom, src.name as source_name,
+      l.created_at, l.custom, coalesce(ct.custom, '{}'::jsonb) as contact_custom, src.kind as source_kind, coalesce(sch.name, sik.name, src.name) as source_name,
       -- Telefon yoksa WhatsApp numarası telefon sayılır.
       (select h.value from contact_handles h where h.contact_id = ct.id and h.kind in ('phone', 'whatsapp')
         order by h.kind = 'phone' desc, h.created_at, h.id limit 1) as phone,
@@ -147,6 +148,8 @@ export async function leadSummaries(ctx: Ctx, where: Fragment, deleted = false):
       where c.lead_id = l.id order by c.last_message_at desc nulls last limit 1) cv on true
     left join profiles ru on ru.id = l.responsible_user_id
     left join sources src on src.id = l.source_id
+    left join channels sch on sch.id = src.channel_id
+    left join lead_intakes sik on sik.id = src.intake_id
     where l.workspace_id = ${ws.id} and l.deleted_at is ${deleted ? sql`not null` : sql`null`} ${where}
     order by l.updated_at desc, l.id`;
   return rows.map((row) => ({
@@ -168,6 +171,7 @@ export async function leadSummaries(ctx: Ctx, where: Fragment, deleted = false):
     phone: row.phone,
     email: row.email,
     sourceName: row.sourceName,
+    sourceKind: row.sourceKind,
     custom: row.custom ?? {},
     contactCustom: row.contactCustom ?? {},
   }));

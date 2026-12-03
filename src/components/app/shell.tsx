@@ -12,6 +12,7 @@ import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/feedback";
 import { Menu } from "@/components/ui/overlay";
 import { CountBadge } from "@/components/ui/tag";
+import { OnboardingDialog } from "@/features/onboarding/onboarding-dialog";
 import { SearchDialog } from "@/features/search/search-dialog";
 import { fill, useI18n } from "@/i18n";
 import { api, ApiError } from "@/lib/api";
@@ -192,6 +193,8 @@ export function Shell({ ws, children }: { ws: string; children: ReactNode }) {
         {children}
       </div>
       <SearchDialog ws={ws} open={searching} onOpenChange={setSearching} returnFocusTo={searchButton} />
+      {/* İlk giriş soruları yalnız yöneticiye, bir kez sorulur; salt okunur çalışma alanında sorulmaz. */}
+      {session.data?.onboarding.pending && session.data.user.isAdmin && !session.data.subscription.readOnly ? <OnboardingDialog ws={ws} session={session.data} /> : null}
     </div>
   );
 }

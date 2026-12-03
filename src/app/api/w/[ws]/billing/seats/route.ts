@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { changeSeats } from "@/server/data";
+import { changeSubscription } from "@/server/data";
 import { handle, readBody } from "@/server/http";
 import { appOrigin } from "@/server/origin";
 
@@ -9,7 +9,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/w/[ws]/bill
   return handle(async () => {
     const { ws } = await ctx.params;
     const { seats } = await readBody(request, schema);
-    await changeSeats(ws, seats, appOrigin(request));
+    await changeSubscription(ws, { seats }, appOrigin(request));
     return new Response(null, { status: 204 });
   });
 }

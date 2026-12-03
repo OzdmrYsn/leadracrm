@@ -29,7 +29,28 @@ const action = z.discriminatedUnion("kind", [
   }),
 ]);
 
-const trigger = z.object({ stageId: id, onEvent: z.enum(["lead_created", "stage_entered"]), isActive: z.boolean().optional() });
+const condition = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("tags"), tagIds: z.array(id).min(1).max(20) }),
+  z.object({ kind: z.literal("no_tags") }),
+  z.object({ kind: z.literal("responsible"), userIds: z.array(id).min(1).max(50) }),
+  z.object({
+    kind: z.literal("price"),
+    minMinor: z.number().int().min(0).max(1e15).nullable(),
+    maxMinor: z.number().int().min(0).max(1e15).nullable(),
+  }),
+  z.object({ kind: z.literal("source"), sources: z.array(z.string().min(1).max(80)).min(1).max(30) }),
+  z.object({ kind: z.literal("field"), fieldId: id, op: z.enum(["filled", "empty", "is"]), value: z.string().trim().max(500).optional() }),
+]);
+
+const trigger = z.object({
+  stageId: id,
+  onEvent: z.enum(["lead_created", "stage_entered", "entered_or_created"]),
+  conditions: z.array(condition).max(10).default([]),
+  // En çok 30 gün.
+  delaySeconds: z.number().int().min(0).max(2_592_000).default(0),
+  isActive: z.boolean().optional(),
+  applyToExisting: z.boolean().optional(),
+});
 
 /** Yeni tetikleyici: olay + eylem. */
 export const automationSchema = z.intersection(trigger, action);

@@ -14,8 +14,10 @@ import { fill, useI18n } from "@/i18n";
 import { daysLeft, MAX_SEATS, periodTotal, type Billing, type BillingPeriod, type SubscriptionState } from "@/lib/billing";
 import { errorText } from "@/lib/errors";
 import { formatDate, formatMoney } from "@/lib/format";
-import { useBilling, useCancelSubscription, useChangeSeats, useNow, useResumeSubscription, useSession, useStartCheckout } from "@/lib/hooks";
+import { useBilling, useCancelSubscription, useChangePlan, useChangeSeats, useNow, useResumeSubscription, useSession, useStartCheckout } from "@/lib/hooks";
+import { isPaidPlan, type PaidPlan } from "@/lib/plans";
 import type { Workspace } from "@/lib/types";
+import { PlanPicker } from "./plan-picker";
 
 const TONE: Record<SubscriptionState, "info" | "success" | "warning" | "danger"> = { trialing: "info", active: "success", past_due: "warning", expired: "danger", canceled: "danger" };
 
@@ -24,7 +26,7 @@ function seatValue(text: string): number | null {
   return /^\d{1,3}$/.test(text.trim()) && value >= 1 && value <= MAX_SEATS ? value : null;
 }
 
-/** Abonelik başlatma formu: koltuk sayısı ve ödeme dönemi. Ödeme, sağlayıcının sayfasında yapılır. */
+/** Abonelik başlatma formu: ödeme dönemi, plan ve koltuk sayısı. Ödeme, sağlayıcının sayfasında yapılır. */
 function SubscribeForm({ ws, billing, workspace }: { ws: string; billing: Billing; workspace: Workspace }) {
   const { t } = useI18n();
   const b = t.billing;
@@ -33,6 +35,8 @@ function SubscribeForm({ ws, billing, workspace }: { ws: string; billing: Billin
   const { subscription, price } = billing;
   const [seats, setSeats] = useState(String(Math.max(subscription.seatsUsed, 1)));
   const [period, setPeriod] = useState<BillingPeriod>("month");
+  // Deneme Pro'nun özellikleriyle açıldığı için varsayılan Pro: kullanılan hiçbir şey kapanmaz. Eski abonelik varsa onun planı.
+  const [plan, setPlan] = useState<PaidPlan>(isPaidPlan(subscription.plan) ? subscription.plan : "pro");
   const [submitted, setSubmitted] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -45,7 +49,7 @@ function SubscribeForm({ ws, billing, workspace }: { ws: string; billing: Billin
     setSubmitted(true);
     setProblem(null);
     if (count === null || count < subscription.seatsUsed) return;
-    checkout.mutate({ seats: count, period }, { onSuccess: ({ url }) => window.location.assign(url), onError: (error) => setProblem(errorText(error, t)) });
+    checkout.mutate({ plan, seats: count, period }, { onSuccess: ({ url }) => window.location.assign(url), onError: (error) => setProblem(errorText(error, t)) });
   }
 
   return (
@@ -56,18 +60,6 @@ function SubscribeForm({ ws, billing, workspace }: { ws: string; billing: Billin
             {problem}
           </Notice>
         ) : null}
-        <Field id={`${id}-seats`} label={b.seats} hint={fill(b.seatsHint, { count: subscription.seatsUsed })} error={seatError} required>
-          <Input
-            id={`${id}-seats`}
-            inputMode="numeric"
-            value={seats}
-            onChange={(event) => setSeats(event.target.value)}
-            maxLength={3}
-            className="max-w-32 tabular-nums"
-            aria-invalid={seatError ? true : undefined}
-            aria-describedby={`${id}-seats-note`}
-          />
-        </Field>
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-sm font-medium text-fg">{b.period}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -105,14 +97,26 @@ function SubscribeForm({ ws, billing, workspace }: { ws: string; billing: Billin
             })}
           </div>
         </fieldset>
+        <PlanPicker name={`${id}-plan`} value={plan} onChange={setPlan} period={period} locale={workspace.locale} />
+        <Field id={`${id}-seats`} label={b.seats} hint={fill(b.seatsHint, { count: subscription.seatsUsed })} error={seatError} required>
+          <Input
+            id={`${id}-seats`}
+            inputMode="numeric"
+            value={seats}
+            onChange={(event) => setSeats(event.target.value)}
+            maxLength={3}
+            className="max-w-32 tabular-nums"
+            aria-invalid={seatError ? true : undefined}
+            aria-describedby={`${id}-seats-note`}
+          />
+        </Field>
         <div className="flex flex-col gap-1 rounded-lg bg-surface px-4 py-3.5">
           <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <span className="text-sm text-muted tabular-nums">{fill(b.perSeat, { price: money(price.seatMonthlyMinor) })}</span>
+            <span className="text-sm text-muted tabular-nums">{fill(b.perSeat, { plan: t.plans.names[plan], price: money(price.plans[plan]) })}</span>
             <span className="text-xl font-semibold text-fg tabular-nums">
-              {count !== null ? fill(period === "year" ? b.totalYear : b.totalMonth, { total: money(periodTotal(price, count, period)) }) : "—"}
+              {count !== null ? fill(period === "year" ? b.totalYear : b.totalMonth, { total: money(periodTotal(price, plan, count, period)) }) : "—"}
             </span>
           </p>
-          {price.provisional ? <p className="text-xs text-warning">{b.provisional}</p> : null}
         </div>
         {!billing.canPay ? <Notice tone="info">{b.noProvider}</Notice> : null}
         {billing.sandbox ? (
@@ -130,7 +134,50 @@ function SubscribeForm({ ws, billing, workspace }: { ws: string; billing: Billin
   );
 }
 
-/** Etkin abonelik: koltuk sayısını değiştirme ve tek tıkla iptal. */
+/** Etkin abonelikte plan değiştirme. Kurumsal plan görüşmeyle yönetilir, burada değişmez. */
+function PlanForm({ ws, billing, workspace, onFlash }: { ws: string; billing: Billing; workspace: Workspace; onFlash: (text: string | null) => void }) {
+  const { t } = useI18n();
+  const b = t.billing;
+  const id = useId();
+  const change = useChangePlan(ws);
+  const { subscription } = billing;
+  const current = isPaidPlan(subscription.plan) ? subscription.plan : null;
+  const [plan, setPlan] = useState<PaidPlan>(current ?? "pro");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  if (!current) return <Notice tone="info">{t.errors.plan_managed}</Notice>;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setProblem(null);
+    onFlash(null);
+    change.mutateAsync(plan).then(
+      () => onFlash(fill(b.planSaved, { plan: t.plans.names[plan] })),
+      (error) => setProblem(errorText(error, t)),
+    );
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className={settingsCard}>
+      <div className={cn(settingsCardBody, "gap-4")}>
+        {problem ? (
+          <Notice tone="danger" icon={<TriangleAlert aria-hidden />}>
+            {problem}
+          </Notice>
+        ) : null}
+        <PlanPicker name={`${id}-plan`} value={plan} onChange={setPlan} period={subscription.period ?? "month"} current={current} locale={workspace.locale} />
+      </div>
+      <div className={cn(settingsCardFooter, "flex-wrap items-center gap-3")}>
+        <p className="mr-auto text-xs text-muted">{b.planChangeNote}</p>
+        <Button type="submit" variant="primary" loading={change.isPending} disabled={plan === current}>
+          {b.changePlan}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Etkin abonelik: plan ve koltuk sayısını değiştirme, tek tıkla iptal. */
 function ManageForm({ ws, billing, workspace, onFlash }: { ws: string; billing: Billing; workspace: Workspace; onFlash: (text: string | null) => void }) {
   const { t } = useI18n();
   const b = t.billing;
@@ -167,6 +214,7 @@ function ManageForm({ ws, billing, workspace, onFlash }: { ws: string; billing: 
           {problem}
         </Notice>
       ) : null}
+      {subscription.state === "active" ? <PlanForm key={subscription.plan} ws={ws} billing={billing} workspace={workspace} onFlash={onFlash} /> : null}
       {subscription.state === "active" ? (
         <form onSubmit={submit} noValidate className={settingsCard}>
           <div className={settingsCardBody}>
@@ -307,6 +355,8 @@ export function BillingScreen({ ws }: { ws: string }) {
     canceled: b.detail.canceled,
   };
 
+  const usage = billing.data?.usage ?? null;
+  const count = (n: number) => new Intl.NumberFormat(workspace.locale).format(n);
   const seatShare = subscription.seats > 0 ? Math.min(100, Math.round((subscription.seatsUsed / subscription.seats) * 100)) : 0;
 
   return (
@@ -331,8 +381,24 @@ export function BillingScreen({ ws }: { ws: string }) {
         {/* Özet: durum ve sonraki adım solda, koltuk kullanımı sağda (ince çubuk yalnız süstür; sayı yazılıdır). */}
         <div className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:p-5">
           <div className="flex min-w-0 flex-col items-start gap-2">
-            <Badge tone={TONE[subscription.state]}>{b.states[subscription.state]}</Badge>
+            <span className="flex flex-wrap items-center gap-2">
+              <Badge tone={TONE[subscription.state]}>{b.states[subscription.state]}</Badge>
+              {subscription.plan !== "trial" ? <span className="text-sm font-semibold text-fg">{fill(b.planNow, { plan: t.plans.names[subscription.plan] })}</span> : null}
+            </span>
             <p className="text-sm text-pretty text-fg">{detail[subscription.state]}</p>
+            {subscription.plan === "trial" && subscription.state === "trialing" ? <p className="text-xs text-muted">{b.trialPlan}</p> : null}
+            {usage ? (
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted tabular-nums">
+                <span>
+                  {usage.leadLimit === null
+                    ? fill(b.usageLeadsUnlimited, { used: count(usage.leads) })
+                    : fill(b.usageLeads, { used: count(usage.leads), limit: count(usage.leadLimit) })}
+                </span>
+                <span>
+                  {usage.channelLimit === null ? fill(b.usageChannelsUnlimited, { used: usage.channels }) : fill(b.usageChannels, { used: usage.channels, limit: usage.channelLimit })}
+                </span>
+              </p>
+            ) : null}
           </div>
           <div className="flex w-full shrink-0 flex-col gap-2 sm:w-44">
             <p className="flex items-baseline justify-between gap-3">
@@ -347,7 +413,7 @@ export function BillingScreen({ ws }: { ws: string }) {
         {!isAdmin || !billing.data ? (
           <Notice tone="info">{b.adminOnly}</Notice>
         ) : subscription.state === "active" || (subscription.state === "past_due" && subscription.cancelAtPeriodEnd) ? (
-          <ManageForm key={`${subscription.seats}-${subscription.cancelAtPeriodEnd}`} ws={ws} billing={billing.data} workspace={workspace} onFlash={setFlash} />
+          <ManageForm key={`${subscription.plan}-${subscription.seats}-${subscription.cancelAtPeriodEnd}`} ws={ws} billing={billing.data} workspace={workspace} onFlash={setFlash} />
         ) : (
           <SubscribeForm ws={ws} billing={billing.data} workspace={workspace} />
         )}
@@ -388,7 +454,7 @@ export function BillingScreen({ ws }: { ws: string }) {
                   {billing.data.invoices.map((invoice) => (
                     <tr key={invoice.id} className="transition-colors hover:bg-surface">
                       <td className="h-11 px-4 whitespace-nowrap text-fg tabular-nums">{date(invoice.createdAt)}</td>
-                      <td className="h-11 px-3 text-muted">{fill(b.invoiceDetail, { seats: invoice.seats, period: b.periods[invoice.period] })}</td>
+                      <td className="h-11 px-3 text-muted">{fill(b.invoiceDetail, { plan: t.plans.names[invoice.plan], seats: invoice.seats, period: b.periods[invoice.period] })}</td>
                       <td className="h-11 px-3 text-right font-medium whitespace-nowrap text-fg tabular-nums">{formatMoney(invoice.amountMinor, invoice.currency, workspace.locale)}</td>
                       <td className="h-11 px-4">
                         <Badge tone={invoice.status === "paid" ? "success" : "danger"}>{b.invoiceStatus[invoice.status]}</Badge>

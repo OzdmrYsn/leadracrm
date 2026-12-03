@@ -2,32 +2,24 @@
 
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Cable, CalendarPlus, Info, Kanban, Pencil, Plus, Tags, Trash2, TriangleAlert, UserRoundCheck, Zap, type LucideIcon } from "lucide-react";
+import { Cable, Info, Lock, TriangleAlert } from "lucide-react";
 import { ScreenHeader } from "@/components/app/shell";
 import { Button, buttonClass } from "@/components/ui/button";
-import { cn } from "@/components/ui/cn";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/feedback";
 import { Dialog, DialogClose } from "@/components/ui/overlay";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/tag";
-import { Switch } from "@/components/ui/toggle";
 import { fill, useI18n } from "@/i18n";
 import { errorText } from "@/lib/errors";
 import { useAutomations, useDeleteAutomation, useSession, useTags, useUpdateAutomation } from "@/lib/hooks";
+import { PLAN_LIMITS } from "@/lib/plans";
 import type { Automation, AutomationInput, Id, Stage } from "@/lib/types";
-import { AutomationDialog } from "./automation-dialog";
+import { AutomationDialog, useConditionLookup } from "./automation-dialog";
+import { PipelineFlow } from "./pipeline-flow";
 import { isInstalled, recipesFor } from "./recipes";
-import { describeAction, type Lookup } from "./summary";
+import { type Lookup } from "./summary";
 
 type Editing = { stage: Stage; automation?: Automation; preset?: AutomationInput } | null;
-
-/** Eylemin simgesi: satırı göz ucuyla tanımaya yarar; ne yaptığını yanındaki cümle söyler. */
-const KIND_ICONS: Record<Automation["kind"], LucideIcon> = {
-  change_responsible: UserRoundCheck,
-  add_task: CalendarPlus,
-  change_stage: Kanban,
-  edit_tags: Tags,
-};
 
 export function AutomationsScreen({ ws }: { ws: string }) {
   const { t } = useI18n();
@@ -45,14 +37,16 @@ export function AutomationsScreen({ ws }: { ws: string }) {
   const [removing, setRemoving] = useState<{ automation: Automation; summary: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const conditionLookup = useConditionLookup(ws, session.data, tags.data ?? []);
 
   if (session.isPending) {
     return (
       <>
         <ScreenHeader title={t.automations.title} />
-        <div aria-busy className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-4 py-6 md:px-8">
-          <Skeleton className="h-14 w-full rounded-xl" />
-          <Skeleton className="h-72 w-full rounded-xl" />
+        <div aria-busy className="flex gap-3 overflow-hidden px-4 py-6 md:px-8">
+          {[0, 1, 2, 3].map((item) => (
+            <Skeleton key={item} className="h-80 w-72 shrink-0 rounded-2xl" />
+          ))}
         </div>
       </>
     );
@@ -75,7 +69,8 @@ export function AutomationsScreen({ ws }: { ws: string }) {
   }
 
   const canEdit = session.data.user.isAdmin;
-  const stages = pipeline.stages.slice().sort((a, b) => a.sort - b.sort);
+  const plan = session.data.subscription.plan;
+  const canAutomate = PLAN_LIMITS[plan]?.automations ?? true;
   const lookup: Lookup = { users: session.data.users, stages: pipeline.stages, tags: tags.data ?? [], taskTypes: session.data.taskTypes };
   const recipes = canEdit ? recipesFor(pipeline, session.data, t) : [];
   const fail = (error: unknown) => setProblem(errorText(error, t));
@@ -97,9 +92,26 @@ export function AutomationsScreen({ ws }: { ws: string }) {
       </ScreenHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-6 md:px-8 md:py-8">
-          {canEdit && !problem ? null : (
-            <div className="flex flex-col gap-2">
+        {/* Aşama sütunları ekranın bütün genişliğini kullanır; tarifler ve kaynak bağlantısı altta, okunur genişlikte. */}
+        <section aria-labelledby={headingId} className="flex flex-col gap-4 px-4 pt-6 md:px-8 md:pt-8">
+          <div className="flex max-w-4xl flex-col gap-1">
+            <h2 id={headingId} className="text-sm font-semibold text-fg">
+              {t.automations.triggersTitle}
+            </h2>
+            <p className="max-w-2xl text-sm text-pretty text-muted">{t.automations.triggersBody}</p>
+          </div>
+          {!canEdit || problem || !canAutomate ? (
+            <div className="flex max-w-4xl flex-col gap-2">
+              {canAutomate ? null : (
+                <Notice tone="warning" icon={<Lock aria-hidden />}>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {fill(t.automations.flow.planLocked, { plan: t.plans.names[plan] })}
+                    <Link href={`/w/${ws}/settings/billing`} className="font-medium underline underline-offset-4">
+                      {t.automations.flow.planLink}
+                    </Link>
+                  </span>
+                </Notice>
+              )}
               {canEdit ? null : (
                 <Notice tone="info" icon={<Info aria-hidden />}>
                   {t.automations.adminOnly}
@@ -111,9 +123,40 @@ export function AutomationsScreen({ ws }: { ws: string }) {
                 </Notice>
               ) : null}
             </div>
-          )}
+          ) : null}
+          <PipelineFlow
+            ws={ws}
+            pipeline={pipeline}
+            automations={automations.data ?? []}
+            loading={automations.isPending}
+            canEdit={canEdit}
+            canAutomate={canAutomate}
+            lookup={lookup}
+            conditionLookup={conditionLookup}
+            toggling={update.isPending}
+            onProblem={(error) => setProblem(error ? errorText(error, t) : null)}
+            onAdd={(stage, from) => {
+              trigger.current = from;
+              setEditing({ stage });
+            }}
+            onEdit={(stage, automation, from) => {
+              trigger.current = from;
+              setEditing({ stage, automation });
+            }}
+            onRemove={(automation, summary, from) => {
+              trigger.current = from;
+              setRemoving({ automation, summary });
+            }}
+            onToggle={(automation, checked) => {
+              setProblem(null);
+              update.mutate({ id: automation.id, isActive: checked }, { onError: fail });
+            }}
+          />
+        </section>
 
-          {recipes.length > 0 ? (
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-6 md:px-8 md:py-8">
+
+          {recipes.length > 0 && canAutomate ? (
             <section id="tarifler" aria-labelledby={`${headingId}-recipes`} className="flex scroll-mt-4 flex-col gap-4">
               <div className="flex flex-col gap-1">
                 <h2 id={`${headingId}-recipes`} className="text-sm font-semibold text-fg">
@@ -164,119 +207,6 @@ export function AutomationsScreen({ ws }: { ws: string }) {
               </ul>
             </section>
           ) : null}
-
-          <section aria-labelledby={headingId} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 id={headingId} className="text-sm font-semibold text-fg">
-                {t.automations.triggersTitle}
-              </h2>
-              <p className="max-w-2xl text-sm text-pretty text-muted">{t.automations.triggersBody}</p>
-            </div>
-            {automations.isPending ? (
-              <Skeleton className="h-72 w-full rounded-xl" />
-            ) : (
-              // Aşamalar pipeline sırasıyla tek kutuda; her aşamanın tetikleyicileri adının altında, girintili satırlarda.
-              <ul className="flex flex-col divide-y overflow-clip rounded-xl border bg-bg">
-                {stages.map((stage) => {
-                  const list = (automations.data ?? []).filter((item) => item.stageId === stage.id);
-                  return (
-                    <li key={stage.id} className="flex flex-col">
-                      <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">
-                        <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ background: `var(--stage-strong-${stage.color})` }} />
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          <h3 className="truncate text-sm font-semibold text-fg">{stage.name}</h3>
-                          {list.length === 0 ? <p className="text-xs text-muted">{t.automations.none}</p> : null}
-                        </div>
-                        {canEdit ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            icon={<Plus aria-hidden />}
-                            aria-label={fill(t.automations.addFor, { stage: stage.name })}
-                            onClick={(event) => {
-                              trigger.current = event.currentTarget;
-                              setEditing({ stage });
-                            }}
-                          >
-                            {/* Dar ekranda yalnız simge görünür; adı aria-label taşır. */}
-                            <span className="sr-only sm:not-sr-only">{t.automations.add}</span>
-                          </Button>
-                        ) : null}
-                      </div>
-                      {list.length > 0 ? (
-                        <ul className="flex flex-col gap-1.5 px-3 pb-3 sm:pl-9">
-                          {list.map((automation) => {
-                            const summary = describeAction(automation, lookup, t);
-                            const Icon = KIND_ICONS[automation.kind];
-                            return (
-                              <li key={automation.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-surface py-2 pr-2 pl-3">
-                                {/* Tetikleyici → eylem: önce ne zaman, sonra ne yapılacağı. */}
-                                <div className="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-x-2 gap-y-1">
-                                  <Badge icon={<Zap aria-hidden />}>{t.automations.eventShort[automation.onEvent]}</Badge>
-                                  <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted" />
-                                  <span className="flex min-w-0 items-center gap-2">
-                                    {/* Kapalı tetikleyici soluk durur; açık/kapalı durumu yanındaki anahtar da söyler. */}
-                                    <span
-                                      aria-hidden
-                                      className={cn(
-                                        "flex size-6 shrink-0 items-center justify-center rounded-md",
-                                        automation.isActive ? "bg-accent-soft text-accent" : "bg-surface-strong text-muted",
-                                      )}
-                                    >
-                                      <Icon className="size-3.5" />
-                                    </span>
-                                    <span className={cn("min-w-0 text-sm font-medium break-words", automation.isActive ? "text-fg" : "text-muted")}>{summary}</span>
-                                  </span>
-                                </div>
-                                {canEdit ? (
-                                  <div className="ml-auto flex items-center gap-0.5">
-                                    <Switch
-                                      checked={automation.isActive}
-                                      disabled={update.isPending}
-                                      aria-label={fill(t.automations.activeLabel, { summary })}
-                                      className="mr-1.5"
-                                      onCheckedChange={(checked) => {
-                                        setProblem(null);
-                                        update.mutate({ id: automation.id, isActive: checked }, { onError: fail });
-                                      }}
-                                    />
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      iconOnly
-                                      aria-label={fill(t.automations.edit, { summary })}
-                                      onClick={(event) => {
-                                        trigger.current = event.currentTarget;
-                                        setEditing({ stage, automation });
-                                      }}
-                                    >
-                                      <Pencil aria-hidden />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      iconOnly
-                                      aria-label={fill(t.automations.remove, { summary })}
-                                      onClick={(event) => {
-                                        trigger.current = event.currentTarget;
-                                        setRemoving({ automation, summary });
-                                      }}
-                                    >
-                                      <Trash2 aria-hidden />
-                                    </Button>
-                                  </div>
-                                ) : null}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-surface px-4 py-3">
             <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-bg text-muted shadow-xs">

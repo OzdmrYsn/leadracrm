@@ -2,6 +2,7 @@
 // Sahte veri katmanı da gerçek (Supabase) veri katmanı da bu biçimleri döndürür.
 import type { Subscription } from "./billing";
 import type { CardFieldKey } from "./card-fields";
+import type { Onboarding } from "./onboarding";
 import type { StageColor } from "@/components/ui/tag";
 
 export type Id = string;
@@ -44,6 +45,8 @@ export type Session = {
   taskTypes: TaskType[];
   /** Lead kaybedildiğinde seçilebilecek nedenler. */
   lossReasons: LossReason[];
+  /** İlk giriş soruları: yanıtlandı mı, yanıtlar neler. */
+  onboarding: Onboarding;
 };
 
 /** İlk kurulum listesi: her adım tamamlandı mı (gerçek veriden okunur). */
@@ -195,8 +198,10 @@ export type LeadSummary = {
   /** Ana kişinin ilk telefonu (yoksa WhatsApp numarası) ve ilk e-postası; kartta yalnız seçilirse görünür. */
   phone: string | null;
   email: string | null;
-  /** Lead'in geldiği kaynağın adı (Elle, Telegram botu, web formu ...). */
+  /** Lead'in geldiği kaynağın adı: kanalın ya da kapının güncel adı, içe aktarmada verilen ad. */
   sourceName: string | null;
+  /** Kaynağın türü (sources.kind): manual elle eklenen lead'dir; ekranda adı yerine "Elle eklendi" yazar. */
+  sourceKind: string | null;
   /** Lead'in ve ana kişinin özel alan değerleri; kartta seçilen alanlar buradan okunur. */
   custom: CustomValues;
   contactCustom: CustomValues;
@@ -449,7 +454,23 @@ export type SearchResults = {
 /* ---------- otomasyonlar ---------- */
 
 /** Tetikleyiciyi başlatan olay: lead bu aşamada oluşturuldu ya da bu aşamaya taşındı. */
-export type AutomationEvent = "lead_created" | "stage_entered";
+/** lead_created: bu aşamada oluşturuldu · stage_entered: bu aşamaya taşındı · entered_or_created: ikisinden biri. */
+export type AutomationEvent = "lead_created" | "stage_entered" | "entered_or_created";
+
+/** Tetikleyicinin çalışması için lead'in sağlaması gerekenler. Hepsi birden tutmalıdır; liste boşsa her lead. */
+export type AutomationCondition =
+  /** Lead bu etiketlerden en az birini taşıyor. */
+  | { kind: "tags"; tagIds: Id[] }
+  /** Lead'in hiç etiketi yok. */
+  | { kind: "no_tags" }
+  /** Sorumlu bu kişilerden biri; "none" sorumlusuz lead demektir. */
+  | { kind: "responsible"; userIds: string[] }
+  /** Tutar bu aralıkta (küçük birimde, uçlar dahil); boş uç sınırsızdır. */
+  | { kind: "price"; minMinor: number | null; maxMinor: number | null }
+  /** Lead şu kaynaklardan birinden geldi: "channel:<kimlik>", "intake:<kimlik>", "import" ya da "manual". */
+  | { kind: "source"; sources: string[] }
+  /** Lead alanı dolu, boş ya da belirli bir değerde (seçenekte kimlik, onay kutusunda "true", sayıda ve metinde değer). */
+  | { kind: "field"; fieldId: Id; op: "filled" | "empty" | "is"; value?: string };
 
 export type AutomationAction =
   /** Sorumluyu belirler: tek bir kullanıcı ya da seçilenler arasında sırayla. Sırayla dağıtım, sorumlusu olan lead'e dokunmaz. */
@@ -464,11 +485,22 @@ export type Automation = AutomationAction & {
   pipelineId: Id;
   stageId: Id;
   onEvent: AutomationEvent;
+  conditions: AutomationCondition[];
+  /** Olaydan sonra beklenecek süre (saniye). Süre dolduğunda lead hâlâ bu aşamadaysa ve koşullar tutuyorsa çalışır. */
+  delaySeconds: number;
   isActive: boolean;
   sort: number;
 };
 
-export type AutomationInput = AutomationAction & { stageId: Id; onEvent: AutomationEvent; isActive?: boolean };
+export type AutomationInput = AutomationAction & {
+  stageId: Id;
+  onEvent: AutomationEvent;
+  conditions?: AutomationCondition[];
+  delaySeconds?: number;
+  isActive?: boolean;
+  /** Kaydederken, şu an bu aşamada duran lead'lere de bir kez uygula. */
+  applyToExisting?: boolean;
+};
 
 /* ---------- lead alma kapısı ---------- */
 

@@ -8,6 +8,7 @@ import { getObject, putObject, removeObject, storageKey } from "../storage";
 import { deliverMessage } from "./channels";
 import { checkUser, handoff, inWorkspace, type Ctx } from "./ctx";
 import { conversations, messages } from "./shared";
+import { ensureSource } from "./sources";
 
 async function findConversation(ctx: Ctx, conversationId: Id): Promise<Conversation> {
   if (!isUuid(conversationId)) throw notFound("conversation");
@@ -288,10 +289,11 @@ export async function ingestMessage(
       where pipeline_id = ${pipeline.id} and kind = ${pipeline.incomingEnabled ? "incoming" : "open"}
       order by sort limit 1`;
     const [contact] = await sql<Array<{ companyId: Id | null }>>`select company_id from contacts where id = ${conversation.contactId}`;
+    const sourceId = await ensureSource(sql, workspace.id, { channelId: channel.id });
     [lead] = await sql<Array<{ id: Id }>>`
-      insert into leads (workspace_id, name, currency, pipeline_id, stage_id, company_id, incoming_category)
+      insert into leads (workspace_id, name, currency, pipeline_id, stage_id, company_id, source_id, incoming_category)
       values (${workspace.id}, ${REQUEST_NAME[channel.kind] ?? "Yeni talep"}, ${workspace.currency},
-              ${pipeline.id}, ${stage.id}, ${contact?.companyId ?? null}, ${stage.kind === "incoming" ? "chat" : null})
+              ${pipeline.id}, ${stage.id}, ${contact?.companyId ?? null}, ${sourceId}, ${stage.kind === "incoming" ? "chat" : null})
       returning id`;
     await sql`insert into lead_contacts (workspace_id, lead_id, contact_id, is_main) values (${workspace.id}, ${lead.id}, ${conversation.contactId}, true)`;
     await sql`update conversations set lead_id = ${lead.id} where id = ${conversation.id}`;

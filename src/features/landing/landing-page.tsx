@@ -8,6 +8,7 @@ import { SourceMark } from "@/features/sources/source-glyph";
 import { fill } from "@/i18n/fill";
 import { tr } from "@/i18n/tr";
 import { LocalProof } from "./local-proof";
+import { Pricing } from "./pricing";
 import { SetupFlow } from "./setup-flow";
 import { BoardShot, ChannelDot, InboxShot, ReportShot, TodayShot } from "./shots";
 import { ProductTour } from "./tour";
@@ -85,6 +86,7 @@ export function LandingPage() {
     { href: "#nasil", label: t.nav.how },
     { href: "#kurulum", label: t.nav.setup },
     { href: "#kaynaklar", label: t.nav.sources },
+    { href: "#fiyatlar", label: t.nav.pricing },
     { href: "#sorular", label: t.nav.faq },
   ];
   // WhatsApp sorusunun hemen ardından bugün bağlanan kanalların sorusu gelir.
@@ -232,6 +234,16 @@ export function LandingPage() {
               <LocalProof />
             </div>
           </div>
+        </section>
+
+        <section id="fiyatlar" aria-labelledby="fiyatlar-baslik" className={cn(container, "scroll-mt-6 pt-20 lg:pt-28")}>
+          <div className="flex flex-col items-center gap-4 text-center">
+            <h2 id="fiyatlar-baslik" className={sectionTitle}>
+              {t.pricing.title}
+            </h2>
+            <p className="max-w-2xl text-base text-pretty text-mkt-ink-soft sm:text-mkt-lead">{t.pricing.body}</p>
+          </div>
+          <Pricing cta={t.pricing.cta} />
         </section>
 
         <section id="sorular" aria-labelledby="sorular-baslik" className={cn(container, "scroll-mt-6 py-20 lg:py-28")}>

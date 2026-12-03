@@ -1,4 +1,4 @@
-import { actAs, column, expect, expectNoA11yViolations, fill, t, test, WS } from "./support";
+import { actAs, column, expect, expectNoA11yViolations, fill, skipOnboarding, t, test, WS } from "./support";
 import type { Page } from "@playwright/test";
 
 // İlk kurulum: tanıtım sayfasında yazılan aşamalar hesaba taşınır; yeni çalışma alanında Bugün ekranı kalan adımları
@@ -20,6 +20,7 @@ async function signUp(page: Page, workspace: string): Promise<string> {
   await page.getByLabel(a.workspace).fill(workspace);
   await page.getByRole("button", { name: a.signupSubmit }).click();
   await expect(page).toHaveURL(/\/w\/[^/]+\/pipelines$/);
+  await skipOnboarding(page);
   return new URL(page.url()).pathname.split("/")[2];
 }
 

@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { fill, useI18n } from "@/i18n";
-import { useSetupProgress } from "@/lib/hooks";
+import { useSession, useSetupProgress } from "@/lib/hooks";
 import type { SetupProgress } from "@/lib/types";
 
 const hiddenKey = (ws: string) => `leadra:kurulum-gizli:${ws}`;
@@ -19,6 +19,7 @@ export function SetupChecklist({ ws }: { ws: string }) {
   const { t } = useI18n();
   const s = t.home.setup;
   const progress = useSetupProgress(ws, true);
+  const answers = useSession(ws).data?.onboarding.answers ?? null;
   const [hidden, setHidden] = useState<boolean | null>(null);
   useEffect(() => {
     let value = false;
@@ -34,13 +35,16 @@ export function SetupChecklist({ ws }: { ws: string }) {
   const data = progress.data;
   if (!data || hidden !== false) return null;
   const root = `/w/${ws}`;
+  // İlk giriş yanıtları listeyi kişiselleştirir: yalnız çalışan bir yönetici davet adımını görmez, seçilen kanallar
+  // kaynak adımında yazar.
   const steps: Array<{ key: keyof SetupProgress; href: string }> = [
     { key: "pipeline", href: `${root}/pipelines` },
     { key: "source", href: `${root}/sources` },
     { key: "lead", href: `${root}/pipelines` },
     { key: "automation", href: `${root}/automations#tarifler` },
-    { key: "team", href: `${root}/settings/users` },
+    ...(answers?.teamSize === "solo" ? [] : [{ key: "team" as const, href: `${root}/settings/users` }]),
   ];
+  const chosen = (answers?.channels ?? []).filter((choice) => choice !== "other").map((choice) => t.onboarding.channels.options[choice]);
   const done = steps.filter((step) => data[step.key]).length;
   if (done === steps.length) return null;
 
@@ -94,7 +98,11 @@ export function SetupChecklist({ ws }: { ws: string }) {
                     {copy.title}
                     <span className="sr-only">{finished ? `, ${s.doneLabel}` : ""}</span>
                   </p>
-                  {finished ? null : <p className="text-sm text-pretty text-muted">{copy.body}</p>}
+                  {finished ? null : (
+                    <p className="text-sm text-pretty text-muted">
+                      {step.key === "source" && chosen.length > 0 ? fill(s.sourceChosen, { names: new Intl.ListFormat("tr-TR").format(chosen) }) : copy.body}
+                    </p>
+                  )}
                 </div>
               </div>
               {finished ? null : (

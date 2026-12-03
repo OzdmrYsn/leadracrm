@@ -10,7 +10,9 @@ import { asService, type Tx } from "../db";
 import { DataError, isUuid, notFound } from "../errors";
 import { fireAutomations } from "./automations";
 import { checkUser, inWorkspace, requireAdmin, type Ctx } from "./ctx";
+import { requireLeadRoom } from "./limits";
 import { findStage } from "./shared";
+import { ensureSource } from "./sources";
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
@@ -316,7 +318,7 @@ async function ingest(sql: Tx, match: ReturnType<Tx>, payload: unknown): Promise
       throw new DataError(409, "conflict", "this record is already being processed");
     }
 
-    const lead = await buildLead(sql, intake, entries);
+    const lead = await buildLead(sql, { ...intake, sourceId: await ensureSource(sql, intake.workspaceId, { intakeId: intake.id }) }, entries);
     await sql`update lead_intake_events set lead_id = ${lead}, status = 'created' where id = ${event.id}`;
     await sql`update lead_intakes set last_received_at = now(), last_error = null where id = ${intake.id}`;
     await fireAutomations(sql, intake.workspaceId, { type: "lead_created", leadId: lead, stageId: intake.stageId });
@@ -338,6 +340,8 @@ type LeadTarget = {
   responsibleUserId?: Id | null;
   /** İçe aktarmada: işlemi yapan kullanıcı. Yoksa lead "kaynaktan oluşturuldu" diye görünür. */
   actorUserId?: Id | null;
+  /** Lead'in kaynak kaydı (sources): kapı ya da içe aktarma. */
+  sourceId?: Id | null;
 };
 
 type Slot = keyof typeof ALIASES;
@@ -436,8 +440,8 @@ async function createFromParts(sql: Tx, target: LeadTarget, { known, custom, ext
 
   const leadName = (known.name ?? (known.contact ? `${target.name}: ${known.contact}` : target.name)).slice(0, 255);
   const [lead] = await sql<Array<{ id: Id }>>`
-    insert into leads (workspace_id, name, price_minor, currency, pipeline_id, stage_id, company_id, responsible_user_id, created_by, updated_by, incoming_category, custom)
-    values (${wsId}, ${leadName}, ${priceMinor}, ${target.currency}, ${target.pipelineId}, ${target.stageId}, ${companyId}, ${owner}, ${actor}, ${actor},
+    insert into leads (workspace_id, name, price_minor, currency, pipeline_id, stage_id, company_id, responsible_user_id, source_id, created_by, updated_by, incoming_category, custom)
+    values (${wsId}, ${leadName}, ${priceMinor}, ${target.currency}, ${target.pipelineId}, ${target.stageId}, ${companyId}, ${owner}, ${target.sourceId ?? null}, ${actor}, ${actor},
             ${target.stageKind === "incoming" ? "form" : null}, ${sql.json(custom)})
     returning id`;
   if (contactId) await sql`insert into lead_contacts (workspace_id, lead_id, contact_id, is_main) values (${wsId}, ${lead.id}, ${contactId}, true)`;
@@ -479,6 +483,7 @@ export function importLeads(ws: string, input: ImportInput): Promise<{ created: 
   return inWorkspace(ws, async (ctx) => {
     requireAdmin(ctx);
     const { sql } = ctx;
+    await ctx.system(() => requireLeadRoom(sql, ctx.ws.id, input.rows.length));
     const stage = await checkTarget(ctx, input.stageId, input.tagId);
     const responsibleUserId = await checkUser(ctx, input.responsibleUserId);
     const fields = await leadFields(sql, ctx.ws.id);
@@ -508,6 +513,7 @@ export function importLeads(ws: string, input: ImportInput): Promise<{ created: 
       currency: ctx.ws.currency,
       responsibleUserId,
       actorUserId: ctx.user.id,
+      sourceId: await ensureSource(sql, ctx.ws.id, { kind: "import", name: source }),
     };
 
     // Olay günlüğü ve tetikleyiciler sunucu rolü ister; yetki (yönetici) ve hedefler yukarıda denetlendi.

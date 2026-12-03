@@ -1,4 +1,5 @@
 // Abonelik: istemci ve sunucunun ortak kullandığı türler ve hesaplar.
+import { PLAN_CURRENCY, PLAN_PRICES, YEAR_MONTHS, type PaidPlan, type PlanKey } from "./plans";
 
 export type BillingPeriod = "month" | "year";
 
@@ -11,15 +12,17 @@ export type SubscriptionState = "trialing" | "active" | "past_due" | "expired" |
 
 export type Price = {
   currency: string;
-  /** Bir koltuğun aylık ücreti, küçük birimde (kuruş). */
-  seatMonthlyMinor: number;
+  /** Planların kullanıcı (koltuk) başına aylık ücreti, küçük birimde (sent). */
+  plans: Record<PaidPlan, number>;
   /** Yıllık ödemede ücretlendirilen ay sayısı (12 ay kullanım). */
   yearMonths: number;
-  /** Fiyat henüz kesinleşmediyse true: ekranda "geçici" diye belirtilir. */
-  provisional: boolean;
 };
 
+export const PRICE: Price = { currency: PLAN_CURRENCY, plans: PLAN_PRICES, yearMonths: YEAR_MONTHS };
+
 export type Subscription = {
+  /** Deneme, ücretli planlardan biri ya da kurumsal. Deneme Pro'nun bütün özellikleriyle açılır. */
+  plan: PlanKey;
   state: SubscriptionState;
   /** Değişiklik yapılamaz: veriler okunur ve dışa aktarılır, gelen talepler kaydedilmeye devam eder. */
   readOnly: boolean;
@@ -32,12 +35,16 @@ export type Subscription = {
   cancelAtPeriodEnd: boolean;
 };
 
-export type Invoice = { id: string; createdAt: string; amountMinor: number; currency: string; status: "paid" | "failed"; seats: number; period: BillingPeriod };
+export type Invoice = { id: string; createdAt: string; amountMinor: number; currency: string; status: "paid" | "failed"; plan: PaidPlan; seats: number; period: BillingPeriod };
+
+/** Plan sınırlarına göre kullanım; sınır null ise sınırsız. */
+export type PlanUsage = { leads: number; leadLimit: number | null; channels: number; channelLimit: number | null };
 
 /** Yöneticinin faturalandırma ekranında gördüğü her şey. */
 export type Billing = {
   subscription: Subscription;
   price: Price;
+  usage: PlanUsage;
   /** Ödeme alınabiliyor mu (bir ödeme sağlayıcısı bağlı mı). */
   canPay: boolean;
   /** Yalnız geliştirme: ödeme yerel taklitle yapılıyor. */
@@ -64,9 +71,9 @@ export function effectiveState(row: { status: string; trialEndsAt: string | null
 
 export const isReadOnly = (state: SubscriptionState) => state === "expired" || state === "canceled";
 
-/** Seçilen koltuk ve dönem için bir dönemlik tutar (küçük birimde). */
-export function periodTotal(price: Price, seats: number, period: BillingPeriod): number {
-  return price.seatMonthlyMinor * seats * (period === "year" ? price.yearMonths : 1);
+/** Seçilen plan, koltuk ve dönem için bir dönemlik tutar (küçük birimde). */
+export function periodTotal(price: Price, plan: PaidPlan, seats: number, period: BillingPeriod): number {
+  return price.plans[plan] * seats * (period === "year" ? price.yearMonths : 1);
 }
 
 /** Bugünden hedef tarihe kalan gün (yukarı yuvarlanır; geçmişse 0). */

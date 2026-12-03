@@ -191,6 +191,7 @@ function sampleLead(t: ReturnType<typeof useI18n>["t"], pipeline: Pipeline, fiel
     phone: c.samplePhone,
     email: c.sampleEmail,
     sourceName: c.sampleSource,
+    sourceKind: "channel",
     custom: values("lead"),
     contactCustom: values("contact"),
   };

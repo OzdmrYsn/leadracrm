@@ -10,6 +10,7 @@ import { seal, unseal } from "../secret-box";
 import { getObject } from "../storage";
 import { attachInboundMedia, ingestMessage } from "./chat";
 import { inWorkspace, requireAdmin } from "./ctx";
+import { requireChannelRoom } from "./limits";
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -88,7 +89,9 @@ export async function connectChannel(
       select id, workspace_id, status from channels
       where kind = ${input.kind} and external_account_id = ${account.externalAccountId} and not is_demo`;
     if (rows.some((row) => row.workspaceId !== target.workspaceId && row.status !== "disconnected")) throw new DataError(409, "channel_in_use");
-    return rows.find((row) => row.workspaceId === target.workspaceId) ?? null;
+    const mine = rows.find((row) => row.workspaceId === target.workspaceId) ?? null;
+    await requireChannelRoom(sql, target.workspaceId, mine?.id ?? null);
+    return mine;
   });
 
   // 4. Bildirim adresini kur (ağ). Adres kanalın kimliğini taşır; gizli değer yalnız özeti saklanarak tutulur.

@@ -4,7 +4,9 @@
 // aşama değişiminde ön koşul, client_token ile tekil gönderim, aynı sohbetten gelen ikinci mesajın yeni lead açmaması.
 export { DataError } from "./errors";
 export { createAutomation, deleteAutomation, listAutomations, updateAutomation } from "./pg/automations";
+export { finishOnboarding } from "./pg/onboarding";
 export { setupProgress } from "./pg/setup";
+export { listSourceOptions } from "./pg/sources";
 export { createIntake, deleteIntake, importLeads, listIntakes, noteIntakeError, publicForm, receiveIntake, rotateIntake, submitForm, updateIntake } from "./pg/intake";
 export * from "./pg/billing";
 export * from "./pg/channels";

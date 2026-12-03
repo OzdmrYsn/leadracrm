@@ -94,7 +94,8 @@ export async function createAccount(input: NewAccount): Promise<{ userId: string
     const [created] = await sql<Array<{ id: string }>>`
       select app.create_workspace(${input.workspaceName.trim()}, ${slug}, ${stages.open.map((name) => name.trim())}::text[], ${["Takip", "Toplantı"]}::text[]) as id`;
     const ws = created.id;
-    await sql`update workspaces set language = 'tr', country = 'TR', currency = 'TRY', timezone = 'Europe/Istanbul' where id = ${ws}`;
+    // onboarded_at boş: yönetici ilk girişte soruları görür.
+    await sql`update workspaces set language = 'tr', country = 'TR', currency = 'TRY', timezone = 'Europe/Istanbul', onboarded_at = null where id = ${ws}`;
     await sql`update pipelines set name = 'Satış' where workspace_id = ${ws}`;
     await sql`
       update stages set name = case kind when 'incoming' then 'Gelen talepler' when 'won' then ${stages.won.trim()} else 'Kaybedildi' end

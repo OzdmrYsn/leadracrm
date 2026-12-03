@@ -47,11 +47,13 @@ type DialogProps = {
   returnFocusTo?: RefObject<HTMLElement | null>;
   /** Geniş pencere: ayar ve önizlemeyi yan yana gösteren pencereler için. */
   wide?: boolean;
+  /** Açılınca odağı ilk düğme yerine başka bir öğeye koymak için (event.preventDefault ile). */
+  onOpenAutoFocus?: (event: Event) => void;
   children: ReactNode;
 };
 
 /** Odak pencerede tutulur, Esc kapatır, kapanınca odak tetikleyiciye döner. */
-export function Dialog({ title, description, closeLabel, trigger, open, onOpenChange, footer, returnFocusTo, wide = false, children }: DialogProps) {
+export function Dialog({ title, description, closeLabel, trigger, open, onOpenChange, footer, returnFocusTo, wide = false, onOpenAutoFocus, children }: DialogProps) {
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? <D.Trigger asChild>{trigger}</D.Trigger> : null}
@@ -59,6 +61,7 @@ export function Dialog({ title, description, closeLabel, trigger, open, onOpenCh
         <D.Overlay className="motion-fade fixed inset-0 z-40 bg-overlay" />
         <D.Content
           {...(description ? {} : { "aria-describedby": undefined })}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={(event) => {
             if (returnFocusTo?.current) {
               event.preventDefault();

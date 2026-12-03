@@ -17,6 +17,17 @@ export function dueLabel(minutes: number, t: Messages): string {
   return fill(due.minutes, { n: minutes });
 }
 
+/** Olaydan sonra bekleme seçenekleri, saniye cinsinden: hemen, 5 ve 10 dakika, yarım saat, 1 saat, 1 ve 3 gün, 1 hafta. */
+export const DELAY_OPTIONS = [0, 300, 600, 1800, 3600, 86_400, 259_200, 604_800] as const;
+
+export function delayLabel(seconds: number, t: Messages): string {
+  const d = t.automations.delays;
+  if (seconds === 0) return d.now;
+  if (seconds % 86_400 === 0) return fill(d.days, { n: seconds / 86_400 });
+  if (seconds % 3600 === 0) return fill(d.hours, { n: seconds / 3600 });
+  return fill(d.minutes, { n: Math.round(seconds / 60) });
+}
+
 /** Tetikleyicinin ne yaptığını tek cümleyle anlatır. Silinmiş bir kayda işaret ediyorsa bunu söyler. */
 export function describeAction(action: AutomationAction, lookup: Lookup, t: Messages): string {
   const s = t.automations.summary;

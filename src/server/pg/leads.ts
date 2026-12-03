@@ -7,8 +7,11 @@ import { fireAutomations } from "./automations";
 import { applyCustom, checkRequiredFields } from "./custom";
 import { subscriptionOf } from "./billing";
 import { checkUser, handoff, inWorkspace, listUsers, logEvent, requireAdmin, workspaceOf, type Ctx } from "./ctx";
+import { requireLeadRoom } from "./limits";
+import { onboardingOf } from "./onboarding";
 import { FULL_RIGHTS, requireAdd, requireCan } from "./rights";
 import { conversations, findCompany, findContact, findStage, leadFilter, leadSummaries, loadCompany, loadContact, loadPipeline, loadPipelines, messages, openStages, toTag } from "./shared";
+import { manualSource } from "./sources";
 
 /* ---------- oturum ---------- */
 
@@ -35,6 +38,7 @@ export function getSession(ws: string): Promise<Session> {
       taskTypes: taskTypes.map((type) => ({ ...type })),
       lossReasons: (await ctx.sql<Array<{ id: Id; name: string }>>`
         select id, name from loss_reasons where workspace_id = ${ctx.ws.id} order by sort, created_at, id`).map((reason) => ({ ...reason })),
+      onboarding: await onboardingOf(ctx),
     };
   });
 }
@@ -154,6 +158,8 @@ export function createLead(ws: string, input: CreateLeadInput): Promise<Lead> {
   return inWorkspace(ws, async (ctx) => {
     const { sql, user } = ctx;
     requireAdd(ctx, "leads");
+    // Plan sınırı bütün çalışma alanının lead'leriyle ölçülür; üyenin görmediği lead'ler de sayılır.
+    await ctx.system(() => requireLeadRoom(sql, ctx.ws.id, 1));
     const stage = input.stageId ? await findStage(ctx, input.stageId) : openStages(await loadPipeline(ctx))[0];
     if (!stage) throw new DataError(422, "invalid_stage", "pipeline has no open stage");
     if (stage.kind === "incoming") throw new DataError(422, "invalid_stage", "cannot create into the incoming stage");
@@ -181,9 +187,9 @@ export function createLead(ws: string, input: CreateLeadInput): Promise<Lead> {
       ctx,
       responsibleUserId,
       () => sql<Array<{ id: Id }>>`
-        insert into leads (workspace_id, name, price_minor, currency, pipeline_id, stage_id, responsible_user_id, company_id, created_by, updated_by)
+        insert into leads (workspace_id, name, price_minor, currency, pipeline_id, stage_id, responsible_user_id, company_id, source_id, created_by, updated_by)
         values (${ctx.ws.id}, ${input.name.trim()}, ${input.priceMinor ?? 0}, ${ctx.ws.currency}, ${stage.pipelineId}, ${stage.id},
-                ${responsibleUserId}, ${linked?.companyId ?? null}, ${user.id}, ${user.id})
+                ${responsibleUserId}, ${linked?.companyId ?? null}, ${manualSource(sql, ctx.ws.id)}, ${user.id}, ${user.id})
         returning id`,
     );
     if (contactId) {

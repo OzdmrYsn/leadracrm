@@ -1,21 +1,23 @@
-import { actAs, card, column, expect, expectNoA11yViolations, fill, gotoBoard, STAGE, t, test, WS } from "./support";
+import { actAs, card, column, expect, expectNoA11yViolations, fill, gotoBoard, id, STAGE, t, test, WS } from "./support";
 import type { Page } from "@playwright/test";
+import { formatMoney } from "../src/lib/format";
+import { PLAN_PRICES, type PaidPlan } from "../src/lib/plans";
 
 // Abonelik ve koltuk, yerel ödeme taklidine karşı sınanır: kart sorulmaz, para çekilmez, gerçek sağlayıcıya istek gitmez.
 const b = t.billing;
 const billingPage = `/w/${WS}/settings/billing`;
-const SEAT = 49_900; // geçici koltuk fiyatı (kuruş); BILLING_SEAT_MONTHLY_MINOR verilmediğinde kullanılır
-const money = (minor: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(minor / 100);
+const ADVANCED = PLAN_PRICES.advanced; // kullanıcı başına aylık, sent
+const money = (minor: number) => formatMoney(minor, "USD", "tr-TR");
 
-type Subscription = { state: string; readOnly: boolean; seats: number; seatsUsed: number; period: string | null; cancelAtPeriodEnd: boolean };
+type Subscription = { plan: string; state: string; readOnly: boolean; seats: number; seatsUsed: number; period: string | null; cancelAtPeriodEnd: boolean };
 const subscription = async (page: Page) => ((await (await page.request.get(`/api/w/${WS}/session`)).json()) as { subscription: Subscription }).subscription;
 const control = async (page: Page, data: Record<string, unknown>) => (await (await page.request.post("/api/dev/billing/control", { data: { ws: WS, ...data } })).json()) as { status?: number };
 const post = (page: Page, path: string, data?: unknown) => page.request.post(`/api/w/${WS}${path}`, data === undefined ? undefined : { data });
 const code = async (response: { json: () => Promise<unknown> }) => ((await response.json()) as { error: { code: string } }).error.code;
 
 /** Ödeme sayfasını arayüzsüz geçer: ödeme oturumu açılır ve taklitte ödenir (ya da reddedilir). */
-async function subscribe(page: Page, seats: number, period: "month" | "year" = "month", paid = true) {
-  const checkout = await post(page, "/billing/checkout", { seats, period });
+async function subscribe(page: Page, seats: number, period: "month" | "year" = "month", paid = true, plan: PaidPlan = "pro") {
+  const checkout = await post(page, "/billing/checkout", { plan, seats, period });
   expect(checkout.status(), "checkout").toBe(200);
   const sessionId = ((await checkout.json()) as { url: string }).url.split("/").pop()!;
   const settled = await page.request.post("/api/dev/billing/settle", { data: { sessionId, paid } });
@@ -23,36 +25,68 @@ async function subscribe(page: Page, seats: number, period: "month" | "year" = "
 }
 
 test.describe("F25 abonelik ve koltuk (yerel ödeme taklidiyle)", () => {
-  test("F25-H1 denemedeki yönetici koltuk ve dönem seçer, öder; abonelik etkin olur ve fatura listelenir", async ({ page }) => {
+  test("F25-H1 denemedeki yönetici plan, koltuk ve dönem seçer, öder; abonelik etkin olur ve fatura listelenir", async ({ page }) => {
     await page.goto(billingPage);
     await expect(page.getByText(b.states.trialing, { exact: true })).toBeVisible();
     await expect(page.getByText(/Denemenizin bitmesine 14 gün kaldı/)).toBeVisible();
+    await expect(page.getByText(b.trialPlan)).toBeVisible();
     await expect(page.getByText(fill(b.seatsUsed, { used: 3, seats: 10 }))).toBeVisible();
     await expect(page.getByText(b.noInvoices)).toBeVisible();
+    // Deneme Pro'yla açıldığı için Pro seçili gelir; Kurumsal'ın fiyatı yazmaz.
+    await expect(page.getByRole("radio", { name: new RegExp(`^${t.plans.names.pro}`) })).toBeChecked();
+    await expect(page.getByText(t.plans.contact, { exact: true })).toBeVisible();
     await expectNoA11yViolations(page);
 
+    await page.getByRole("radio", { name: new RegExp(`^${t.plans.names.advanced}`) }).check();
     await page.getByLabel(new RegExp(`^${b.seats}`)).fill("4");
-    await expect(page.getByText(fill(b.totalMonth, { total: money(SEAT * 4) }))).toBeVisible();
+    await expect(page.getByText(fill(b.totalMonth, { total: money(ADVANCED * 4) }))).toBeVisible();
     await page.getByRole("radio", { name: new RegExp(`^${b.periods.year}`) }).check();
-    // Yıllıkta 10 ay ücreti alınır.
-    await expect(page.getByText(fill(b.totalYear, { total: money(SEAT * 4 * 10) }))).toBeVisible();
-    await expect(page.getByText(b.provisional)).toBeVisible();
+    // Yıllıkta 10 ay ücreti alınır; kartlarda aylık karşılığı yazar.
+    await expect(page.getByText(fill(b.totalYear, { total: money(ADVANCED * 4 * 10) }))).toBeVisible();
+    await expect(page.getByRole("radio", { name: new RegExp(`^${t.plans.names.advanced}`) })).toHaveAccessibleName(new RegExp(money(1250).replace(/[$.]/g, "\\$&")));
     await page.getByRole("button", { name: b.goToPayment }).click();
 
     // Ödeme taklidinin sayfası.
     await expect(page).toHaveURL(/\/dev\/checkout\//);
     await expect(page.getByRole("heading", { name: b.dev.title })).toBeVisible();
+    await expect(page.getByText(t.plans.names.advanced, { exact: true })).toBeVisible();
     await expectNoA11yViolations(page);
-    await page.getByRole("button", { name: fill(b.dev.pay, { amount: money(SEAT * 4 * 10) }) }).click();
+    await page.getByRole("button", { name: fill(b.dev.pay, { amount: money(ADVANCED * 4 * 10) }) }).click();
 
     await expect(page.getByText(b.paid)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${billingPage}$`));
     await expect(page.getByText(b.states.active, { exact: true })).toBeVisible();
     await expect(page.getByText(fill(b.seatsUsed, { used: 3, seats: 4 }))).toBeVisible();
     const invoices = page.getByRole("region", { name: b.invoices });
-    await expect(invoices.getByRole("row").filter({ hasText: fill(b.invoiceDetail, { seats: 4, period: b.periods.year }) })).toContainText(b.invoiceStatus.paid);
+    await expect(invoices.getByRole("row").filter({ hasText: fill(b.invoiceDetail, { plan: t.plans.names.advanced, seats: 4, period: b.periods.year }) })).toContainText(b.invoiceStatus.paid);
+    await expect(page.getByText(fill(b.planNow, { plan: t.plans.names.advanced }))).toBeVisible();
     await expectNoA11yViolations(page);
-    expect(await subscription(page)).toMatchObject({ state: "active", readOnly: false, seats: 4, seatsUsed: 3, period: "year", cancelAtPeriodEnd: false });
+    expect(await subscription(page)).toMatchObject({ plan: "advanced", state: "active", readOnly: false, seats: 4, seatsUsed: 3, period: "year", cancelAtPeriodEnd: false });
+  });
+
+  test("F25-H4 etkin abonelikte plan değişir; Temel'de otomasyonlar durur ve geri gelince çalışır", async ({ page }) => {
+    await subscribe(page, 3);
+    await page.goto(billingPage);
+    const current = page.getByRole("radio", { name: new RegExp(`^${t.plans.names.pro}`) });
+    await expect(current).toBeChecked();
+    await expect(page.getByRole("button", { name: b.changePlan })).toBeDisabled();
+    await page.getByRole("radio", { name: new RegExp(`^${t.plans.names.base}`) }).check();
+    await page.getByRole("button", { name: b.changePlan }).click();
+    await expect(page.getByText(fill(b.planSaved, { plan: t.plans.names.base }))).toBeVisible();
+    expect((await subscription(page)).plan).toBe("base");
+
+    // Temel planda tetikleyici eklenemez ve açılamaz; ekran nedenini ve planı değiştirme bağlantısını gösterir.
+    const created = await post(page, "/automations", { stageId: id("s-first"), onEvent: "stage_entered", kind: "edit_tags", settings: { add: [id("t-vip")], remove: [] } });
+    expect([created.status(), await code(created)]).toEqual([402, "plan_automations"]);
+    await page.goto(`/w/${WS}/automations`);
+    await expect(page.getByText(fill(t.automations.flow.planLocked, { plan: t.plans.names.base }))).toBeVisible();
+    await expect(page.getByRole("button", { name: fill(t.automations.addFor, { stage: "İlk temas" }) })).toBeDisabled();
+    await expectNoA11yViolations(page);
+    await page.getByRole("link", { name: t.automations.flow.planLink }).click();
+    await expect(page).toHaveURL(new RegExp(`${billingPage}$`));
+
+    expect((await post(page, "/billing/plan", { plan: "advanced" })).status()).toBe(204);
+    expect((await post(page, "/automations", { stageId: id("s-first"), onEvent: "stage_entered", kind: "edit_tags", settings: { add: [id("t-vip")], remove: [] } })).status()).toBe(201);
   });
 
   test("F25-H2 etkin abonelikte koltuk sayısı değişir; tek tıkla iptal edilir ve iptal geri alınır", async ({ page }) => {
@@ -107,17 +141,42 @@ test.describe("F25 abonelik ve koltuk (yerel ödeme taklidiyle)", () => {
       await expect(page.getByText(b.seatsInvalid)).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`${billingPage}$`));
 
-      const low = await post(page, "/billing/checkout", { seats: 2, period: "month" });
+      const low = await post(page, "/billing/checkout", { plan: "pro", seats: 2, period: "month" });
       expect([low.status(), await code(low)]).toEqual([422, "seats_below_members"]);
-      expect((await post(page, "/billing/checkout", { seats: 501, period: "month" })).status()).toBe(422);
-      expect((await post(page, "/billing/checkout", { seats: 3, period: "hafta" })).status()).toBe(422);
+      expect((await post(page, "/billing/checkout", { plan: "pro", seats: 501, period: "month" })).status()).toBe(422);
+      expect((await post(page, "/billing/checkout", { plan: "pro", seats: 3, period: "hafta" })).status()).toBe(422);
+      // Kurumsal ve deneme satın alınamaz; plan verilmezse istek geçersizdir.
+      expect((await post(page, "/billing/checkout", { plan: "enterprise", seats: 3, period: "month" })).status()).toBe(422);
+      expect((await post(page, "/billing/checkout", { seats: 3, period: "month" })).status()).toBe(422);
       // Abonelik yokken koltuk değiştirilemez, iptal edilemez.
       expect([(await post(page, "/billing/seats", { seats: 4 })).status(), (await post(page, "/billing/cancel")).status()]).toEqual([409, 409]);
       // Etkinken yeniden ödeme başlatılamaz; koltuk etkin kullanıcıdan aşağı inemez.
       await subscribe(page, 4);
-      expect(await code(await post(page, "/billing/checkout", { seats: 5, period: "month" }))).toBe("already_subscribed");
+      expect(await code(await post(page, "/billing/checkout", { plan: "pro", seats: 5, period: "month" }))).toBe("already_subscribed");
+      expect((await post(page, "/billing/plan", { plan: "trial" })).status()).toBe(422);
       expect(await code(await post(page, "/billing/seats", { seats: 2 }))).toBe("seats_below_members");
       expect((await subscription(page)).seats).toBe(4);
+    });
+
+    test("F25-E5 kanal sınırı: Temel planda dördüncü kanal bağlanmaz; sınırı aşan kullanım plan düşürmeyi engeller", async ({ page }) => {
+      const widget = (title: string) => page.request.post(`/api/w/${WS}/channels`, { data: { kind: "livechat", title, greeting: "Merhaba" } });
+      await subscribe(page, 3, "month", true, "base");
+      for (const title of ["Site 1", "Site 2", "Site 3"]) expect((await widget(title)).status()).toBe(201);
+      const fourth = await widget("Site 4");
+      expect([fourth.status(), await code(fourth)]).toEqual([402, "plan_channels"]);
+      await page.goto(billingPage);
+      await expect(page.getByText(fill(b.usageChannels, { used: 3, limit: 3 }))).toBeVisible();
+
+      // Pro'da dördüncü kanal bağlanır; artık Temel'e dönülemez.
+      expect((await post(page, "/billing/plan", { plan: "pro" })).status()).toBe(204);
+      expect((await widget("Site 4")).status()).toBe(201);
+      const down = await post(page, "/billing/plan", { plan: "base" });
+      expect([down.status(), await code(down)]).toEqual([409, "plan_channels_over"]);
+      await page.reload();
+      await page.getByRole("radio", { name: new RegExp(`^${t.plans.names.base}`) }).check();
+      await page.getByRole("button", { name: b.changePlan }).click();
+      await expect(page.getByText(t.errors.plan_channels_over)).toBeVisible();
+      expect((await subscription(page)).plan).toBe("pro");
     });
 
     test("F25-E2 bütün koltuklar doluyken pasif kullanıcı etkinleştirilemez; koltuk eklenince etkinleşir", async ({ page }) => {

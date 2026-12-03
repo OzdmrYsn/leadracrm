@@ -31,7 +31,7 @@ Aşağıdaki görüntülerin tamamı uygulamanın kendisinden, depodaki örnek v
 
 ### Bugün
 
-Uygulama sizi günün özetiyle karşılar: son yedi günün yeni ve kazanılan lead'leri, satış hattınız ve yoldaki satışın tutarı, bugünün ve geciken görevleriniz, yanıt bekleyen konuşmalar. Satış hattı aşamaların renginde yumuşak karolarla çizilir; her karonun genişliği aşamadaki tutarla orantılıdır. Yeni bir çalışma alanında yönetici burada beş adımlık bir kurulum listesi görür (panoyu kur, kaynak bağla, ilk lead, hazır otomasyon, ekibi davet et); adımlar yapıldıkça kendiliğinden işaretlenir.
+Uygulama sizi günün özetiyle karşılar: son yedi günün yeni ve kazanılan lead'leri, satış hattınız ve yoldaki satışın tutarı, bugünün ve geciken görevleriniz, yanıt bekleyen konuşmalar. Satış hattı aşamaların renginde yumuşak karolarla çizilir; her karonun genişliği aşamadaki tutarla orantılıdır. Yeni bir çalışma alanında yönetici burada beş adımlık bir kurulum listesi görür (panoyu kur, kaynak bağla, ilk lead, hazır otomasyon, ekibi davet et); adımlar yapıldıkça kendiliğinden işaretlenir. Liste ilk girişteki yanıtlara uyar: seçilen kanallar kaynak adımında yazar, tek kişilik hesapta davet adımı yoktur.
 
 ![Bugün ekranı: selamlama, iki özet rakam, karolardan bir satış hattı, görevler ve yanıt bekleyenler](docs/screenshots/bugun.png)
 
@@ -39,7 +39,7 @@ Uygulama sizi günün özetiyle karşılar: son yedi günün yeni ve kazanılan 
 
 Satış hattınız sütunlar hâlinde durur. Panonun başındaki karo şeridi her aşamanın lead sayısını ve tutarını gösterir; bir karoya basınca o sütuna gidilir. Her sütunun başında aşamanın renginde ince bir çizgi vardır.
 
-Panoya hazır aşama konmaz. Her panoda yalnız üç sabit aşama bulunur: Gelen talepler, Kazanıldı ve Kaybedildi. Aradaki adımları siz yazarsınız: yeni bir hesapta ya da yeni bir panoda "Panonuzu kurun" bölümü açılır, satışınızın adımlarını sırasıyla yazıp dizersiniz ve her adım bir sütun olur.
+Panoya kendiliğinden hazır aşama konmaz. Her panoda yalnız üç sabit aşama bulunur: Gelen talepler, Kazanıldı ve Kaybedildi. Aradaki adımları siz yazarsınız: yeni bir hesapta ya da yeni bir panoda "Panonuzu kurun" bölümü açılır, satışınızın adımlarını sırasıyla yazıp dizersiniz ve her adım bir sütun olur. Hazır aşama isteyen yönetici bunu ilk girişteki sorularda seçer (bkz. [Hesap oluşturma](#hesap-oluşturma)).
 
 Kartta neyin görüneceğini de pano başına siz seçersiniz. Pano menüsündeki "Kartta görünenler" penceresinde kişi adı, şirket, telefon, e-posta, tutar, etiketler, sorumlu, kaynak, görev uyarısı, son mesaj, son hareket zamanı, açılış tarihi ve kendi alanlarınız arasından seçim yapılır; yandaki önizleme panodaki ilk kartı seçiminizle gösterir. Kapattığınız bilgi kayıtta durur, yalnız kartta gösterilmez.
 
@@ -132,9 +132,26 @@ Uygulama yalnız sizin seçtiğiniz dosyaya erişim ister (`drive.file` izni); G
 
 ### Otomasyonlar
 
-Her aşamaya tetikleyici eklenir: lead o aşamada oluşturulduğunda ya da o aşamaya taşındığında görev eklenir, sorumlu belirlenir (belirli bir kişi ya da ekip içinde sırayla dağıtım), etiketler düzenlenir ya da lead başka aşamaya taşınır. Ekranın başındaki hazır tarifler (yeni talebe bir saat içinde dönüş, talepleri sırayla dağıtma, tekliften sonra takip, kazanılan satışa teşekkür) tetikleyici penceresini dolu açar.
+Otomasyon ekranı satış hattını panodaki gibi soldan sağa sütunlarla gösterir; her sütunun altında o aşamanın tetikleyicileri durur. Sütunların arasındaki "+" ile yeni aşama eklenir, aşamanın adı ve rengi sütun başlığından değiştirilir, menüsünden sola ya da sağa taşınır ya da silinir.
 
-![Otomasyonlar: her aşama için tetikleyici kutuları](docs/screenshots/otomasyonlar.png)
+Bir tetikleyici, lead aşamaya taşındığında, orada oluşturulduğunda ya da ikisinde birden çalışır: görev ekler, sorumlu belirler (belirli bir kişi ya da ekip içinde sırayla dağıtım), etiketleri düzenler ya da lead'i başka aşamaya taşır. Koşul eklenirse yalnız bütün koşulları tutan lead'lere uygulanır: etiketi olan ya da hiç etiketi olmayan, sorumlusu seçilen kişilerden biri olan, tutarı bir aralıkta olan, seçilen kaynaktan (kanal, form, tablo, dosyadan aktarma, elle) gelen ya da bir özel alanı dolu, boş veya belli bir değerde olan lead'ler. Tetikleyici hemen ya da 5 dakika ile 7 gün arasında bir süre sonra çalışır; süre dolduğunda lead aşamadan çıkmışsa atlanır. "Şu an bu aşamada olan lead'lere de uygula" seçeneği kaydederken aşamadaki lead'lere bir kez uygular. Ekranın altındaki hazır tarifler (yeni talebe bir saat içinde dönüş, talepleri sırayla dağıtma, tekliften sonra takip, kazanılan satışa teşekkür) tetikleyici penceresini dolu açar.
+
+Gecikmeli tetikleyicileri zamanlanmış iş çalıştırır: üretimde `POST /api/jobs/automations` dakikada bir, `Authorization: Bearer <CRON_SECRET>` başlığıyla çağrılmalıdır. Geliştirmede uygulama bu işi kendisi 30 saniyede bir çalıştırır.
+
+![Otomasyonlar: aşama sütunları ve altlarında tetikleyiciler](docs/screenshots/otomasyonlar.png)
+
+### Planlar ve fiyat
+
+Üç plan vardır; fiyat kullanıcı (koltuk) başına, aylık ve dolar cinsindendir. Yıllık ödemede 12 ay, 10 ay fiyatına kullanılır (%17 indirim).
+
+| Plan | Aylık | Yıllıkta aylık karşılığı | Lead (kullanıcı başına) | Mesajlaşma kanalı | Aşama tetikleyicileri |
+| --- | --- | --- | --- | --- | --- |
+| Temel | $10 | $8,33 | 2.500 | 3 | Yok |
+| Gelişmiş | $15 | $12,50 | 5.000 | 10 | Var |
+| Pro | $22,50 | $18,75 | 10.000 | Sınırsız | Var |
+| Kurumsal | Görüşmeyle | | Sınırsız | Sınırsız | Var |
+
+14 günlük deneme Pro planın bütün özellikleriyle açılır. Sınır yalnız kullanıcının kendi eylemine uygulanır: elle lead ekleme, dosyadan aktarma ve kanal bağlama. Kanaldan, formdan ya da tablodan gelen talep sınır dolsa da kaydedilir. Kullanım yeni planın sınırına sığmıyorsa plan düşürülemez. Otomasyonsuz plana geçilince tetikleyiciler silinmez, yalnız çalışmaz. Fiyatlar ve sınırlar [`src/lib/plans.ts`](src/lib/plans.ts) dosyasındadır.
 
 ### Raporlar
 
@@ -163,6 +180,15 @@ Kayıt formu çalışma alanını Türkçe aşamalar, yönetici üyeliği ve haz
 > E-posta gönderimi yalnız yerel giden kutusuyla denendi; üretimde bir e-posta anahtarı gerekir.
 
 ![Hesap oluşturma sayfası](docs/screenshots/kayit.png)
+
+İlk girişte yöneticiye bir kez dört kısa soru sorulur: kaç kişinin kullanacağı, en çok ne için kullanılacağı, sektör ve rol, müşterilerin hangi kanallardan ulaştığı. Her soru boş geçilebilir, pencere kapatılınca sorular bir daha sorulmaz. Son adımda iki yol vardır:
+
+- **Hazır ayarlarla devam et:** sektöre uygun aşamalar (örneğin emlakta İlk görüşme, Yer gösterildi, Teklif, Sözleşme) ve iki görev tetikleyicisi kurulur: ilk aşamaya bir saat süreli "İlk dönüşü yap", teklif aşamasına ertesi güne "Teklifin dönüşünü sor". Kurulacak sütunlar ve tetikleyiciler düğmeye basmadan önce gösterilir. Panoda zaten aşama varsa aşamalara dokunulmaz.
+- **Kendim kuracağım:** pano boş açılır, aşamaları yönetici yazar.
+
+Yanıtlar Bugün ekranındaki kurulum listesini de değiştirir: seçilen kanallar kaynak adımında yazar, yalnız çalışan yöneticinin listesinde ekip daveti adımı çıkmaz.
+
+![İlk giriş sorularının son adımı: solda hazır ayarların kuracağı sütunlar ve tetikleyiciler, sağda kendi kurulumu](docs/screenshots/ilk-giris.png)
 
 ### Telefonda
 
@@ -195,8 +221,9 @@ Ziyaretçi hesap açmadan önce kendi panosunu kurar: aşamalarının adını ya
 | Kişiler, şirketler, özel alanlar, etiketler | Çalışıyor |
 | Aşamaya göre zorunlu alan | Çalışıyor |
 | İlk kurulum listesi, hazır otomasyon tarifleri | Çalışıyor |
+| İlk giriş soruları, sektöre göre hazır ayarlar | Çalışıyor |
 | Görevler ve takvim | Çalışıyor |
-| Aşama tetikleyicileri, sırayla dağıtım | Çalışıyor (alan değiştiren tetikleyici yok) |
+| Aşama tetikleyicileri, koşullar, gecikme, sırayla dağıtım | Çalışıyor (alan değiştiren ve web kancası gönderen tetikleyici yok) |
 | Raporlar | Çalışıyor (kaynağa göre kırılım yok) |
 | Ekip, gruplar, yetki matrisi | Çalışıyor |
 | Dosyadan içe ve dosyaya dışa aktarma | Çalışıyor |
@@ -207,7 +234,7 @@ Ziyaretçi hesap açmadan önce kendi panosunu kurar: aşamalarının adını ya
 | Gelen kutusu | Kanallardan gerçek gönderim (yerel taklitlerle denendi). Ek gönderme yalnız Telegram ve WhatsApp'ta; gelen görsel ve belgeler bütün mesajlaşma kanallarında indirilir. Üretimde ekler için `STORAGE_DIR` gerekir |
 | Kayıt, giriş, e-posta doğrulama, şifre sıfırlama | Çalışıyor (uygulamanın kendi şifreli girişi); e-posta yalnız yerel giden kutusuyla denendi. Üretimde `APP_SECRET` ve bir e-posta anahtarı gerekir |
 | Kullanıcı daveti | Çalışıyor; koltuk denetimiyle |
-| Abonelik ve koltuk | Deneme, koltuk, aylık ya da yıllık dönem, tek tıkla iptal çalışıyor; gerçek ödeme sağlayıcısı bağlı değil (yalnız geliştirme taklidi), fiyat geçici |
+| Abonelik, plan ve koltuk | Deneme, üç plan, plan değiştirme, plan sınırları, koltuk, aylık ya da yıllık dönem, tek tıkla iptal çalışıyor; gerçek ödeme sağlayıcısı bağlı değil (yalnız geliştirme taklidi). Kurumsal plan için iletişim adresi henüz yok |
 | WhatsApp Business (Cloud API) | Çalışıyor; yalnız yerel Meta taklidiyle denendi, gerçek bir Meta uygulamasıyla doğrulanmadı. Onaylı şablon gönderimi ve dosya yok |
 | Instagram ve Messenger | Çalışıyor; yalnız yerel Meta taklidiyle denendi. Canlıda Meta uygulama incelemesi gerekir. Kişi adı bildirimde gelmediği için kişi "Messenger kişisi 1234" diye açılır |
 | Viber botu | Çalışıyor; yalnız yerel Viber taklidiyle denendi |
@@ -330,7 +357,7 @@ Görsel dil açık ve sakindir: lacivert yazı ve lacivert ana düğmeler, nane 
 
 ## Testler
 
-43 dosyada 360 uçtan uca test vardır. Her test örnek veriyi sıfırlar ve şunlardan birini görürse başarısız olur: tarayıcı konsolunda hata, sunucudan 5xx yanıtı, beklenmeyen 4xx yanıtı. Ekranlar axe ile WCAG 2.2 AA'ya göre taranır; ikinci bir kullanıcının verisinin görünmediği ayrıca denetlenir.
+45 dosyada 372 uçtan uca test vardır. Her test örnek veriyi sıfırlar ve şunlardan birini görürse başarısız olur: tarayıcı konsolunda hata, sunucudan 5xx yanıtı, beklenmeyen 4xx yanıtı. Ekranlar axe ile WCAG 2.2 AA'ya göre taranır; ikinci bir kullanıcının verisinin görünmediği ayrıca denetlenir.
 
 ```bash
 npx playwright install chromium   # yalnız ilk seferde
@@ -361,11 +388,10 @@ Bütün adlar ve açıklamaları [`.env.example`](.env.example) dosyasındadır.
 | `DATABASE_URL` | Postgres bağlantısı |
 | `APP_SECRET` | Dış hizmet anahtarlarını şifrelemek için; üretimde zorunlu |
 | `APP_URL` | Uygulamanın dışarıdan görünen adresi |
-| `CRON_SECRET` | Zamanlanmış işleri çağıranın göndereceği sır |
+| `CRON_SECRET` | Zamanlanmış işleri (tablo eşitleme, gecikmeli tetikleyiciler) çağıranın göndereceği sır |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google hesabıyla tablo bağlama |
 | `NEXT_PUBLIC_GOOGLE_API_KEY`, `NEXT_PUBLIC_GOOGLE_APP_ID` | Google dosya seçici |
 | `RESEND_API_KEY`, `MAIL_FROM` | Doğrulama, şifre sıfırlama ve davet e-postaları; yokken geliştirmede yerel giden kutusu |
-| `BILLING_SEAT_MONTHLY_MINOR`, `BILLING_CURRENCY` | Koltuk başına aylık tutar; verilmezse ekranda "geçici fiyat" yazar |
 | `TELEGRAM_API_URL` | İsteğe bağlı; verilmezse geliştirmede yerel Telegram taklidi kullanılır |
 | `WHATSAPP_API_URL`, `META_API_URL`, `VIBER_API_URL` | İsteğe bağlı; verilmezse geliştirmede yerel WhatsApp, Meta (Messenger ve Instagram) ve Viber taklitleri kullanılır, üretimde resmî adresler |
 | `STORAGE_DIR` | Sohbet eklerinin yazılacağı klasör; üretimde verilmezse ek gönderilemez, geliştirmede `.data/uploads` |
@@ -376,7 +402,7 @@ Google anahtarları yokken geliştirme ortamında yerel bir Google taklidi çal�
 ## Yol haritası
 
 1. Gerçek hizmetlerle doğrulama: e-posta gönderimi, Telegram, Google bağlantısı.
-2. Ödeme sağlayıcısı ve kesin fiyat.
+2. Ödeme sağlayıcısının bağlanması (fiyatlar kesinleşti: Temel, Gelişmiş, Pro).
 3. Mesajlaşma kanallarının gerçek hesaplarla doğrulanması, WhatsApp onaylı şablonları; TikTok, SMS ve e-posta kutusu.
 4. Profilden şifre değiştirme, iki adımlı doğrulama, hesap silme.
 5. Yasal sayfaların bir hukukçu tarafından tamamlanması.

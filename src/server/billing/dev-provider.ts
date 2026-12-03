@@ -2,11 +2,12 @@
 // üretir; gerçek para ya da kart yoktur. Durum bu sürecin belleğindedir. Üretimde bu sağlayıcı seçilmez.
 import { randomUUID } from "node:crypto";
 import type { BillingPeriod, Invoice } from "@/lib/billing";
+import type { PaidPlan } from "@/lib/plans";
 import { sign, verify } from "../secret-box";
 import type { BillingEvent, BillingProvider } from "./provider";
 
-type Session = { id: string; workspaceId: string; seats: number; period: BillingPeriod; amountMinor: number; currency: string; returnUrl: string; status: "open" | "paid" | "declined" };
-type Sub = { id: string; customerId: string; workspaceId: string; seats: number; period: BillingPeriod; currentPeriodEnd: string; cancelAtPeriodEnd: boolean };
+type Session = { id: string; workspaceId: string; plan: PaidPlan; seats: number; period: BillingPeriod; amountMinor: number; currency: string; returnUrl: string; status: "open" | "paid" | "declined" };
+type Sub = { id: string; customerId: string; workspaceId: string; plan: PaidPlan; seats: number; period: BillingPeriod; currentPeriodEnd: string; cancelAtPeriodEnd: boolean };
 type State = { sessions: Map<string, Session>; subs: Map<string, Sub>; invoices: Array<Invoice & { workspaceId: string }>; events: BillingEvent[]; counter: number };
 
 const globalFake = globalThis as typeof globalThis & { __yscFakeBilling?: State };
@@ -42,6 +43,7 @@ const subEvent = (sub: Sub, type: BillingEvent["type"]): Omit<BillingEvent, "id"
   workspaceId: sub.workspaceId,
   customerId: sub.customerId,
   subscriptionId: sub.id,
+  plan: sub.plan,
   seats: sub.seats,
   period: sub.period,
   currentPeriodEnd: sub.currentPeriodEnd,
@@ -59,14 +61,14 @@ export async function settleDevCheckout(sessionId: string, paid: boolean, origin
   if (!session || session.status !== "open") return null;
   session.status = paid ? "paid" : "declined";
   if (!paid) {
-    state().invoices.push({ id: `inv_${++state().counter}`, workspaceId: session.workspaceId, createdAt: new Date().toISOString(), amountMinor: session.amountMinor, currency: session.currency, status: "failed", seats: session.seats, period: session.period });
+    state().invoices.push({ id: `inv_${++state().counter}`, workspaceId: session.workspaceId, createdAt: new Date().toISOString(), amountMinor: session.amountMinor, currency: session.currency, status: "failed", plan: session.plan, seats: session.seats, period: session.period });
     return { returnUrl: `${session.returnUrl}?checkout=canceled` };
   }
   const previous = devSubscription(session.workspaceId);
   if (previous) state().subs.delete(previous.id);
-  const sub: Sub = { id: `sub_${randomUUID()}`, customerId: previous?.customerId ?? `cus_${randomUUID()}`, workspaceId: session.workspaceId, seats: session.seats, period: session.period, currentPeriodEnd: periodEnd(session.period), cancelAtPeriodEnd: false };
+  const sub: Sub = { id: `sub_${randomUUID()}`, customerId: previous?.customerId ?? `cus_${randomUUID()}`, workspaceId: session.workspaceId, plan: session.plan, seats: session.seats, period: session.period, currentPeriodEnd: periodEnd(session.period), cancelAtPeriodEnd: false };
   state().subs.set(sub.id, sub);
-  state().invoices.push({ id: `inv_${++state().counter}`, workspaceId: session.workspaceId, createdAt: new Date().toISOString(), amountMinor: session.amountMinor, currency: session.currency, status: "paid", seats: session.seats, period: session.period });
+  state().invoices.push({ id: `inv_${++state().counter}`, workspaceId: session.workspaceId, createdAt: new Date().toISOString(), amountMinor: session.amountMinor, currency: session.currency, status: "paid", plan: session.plan, seats: session.seats, period: session.period });
   await emitDevBillingEvent(origin, subEvent(sub, "subscription.activated"));
   return { returnUrl: `${session.returnUrl}?checkout=success` };
 }
@@ -77,14 +79,15 @@ export const devBillingProvider: BillingProvider = {
 
   async createCheckout(input) {
     const id = randomUUID();
-    state().sessions.set(id, { id, workspaceId: input.workspaceId, seats: input.seats, period: input.period, amountMinor: input.amountMinor, currency: input.currency, returnUrl: input.returnUrl, status: "open" });
+    state().sessions.set(id, { id, workspaceId: input.workspaceId, plan: input.plan, seats: input.seats, period: input.period, amountMinor: input.amountMinor, currency: input.currency, returnUrl: input.returnUrl, status: "open" });
     return { url: `${input.origin}/dev/checkout/${id}` };
   },
 
-  async updateSeats(subscriptionId, seats, origin) {
+  async updateSubscription(subscriptionId, change, origin) {
     const sub = state().subs.get(subscriptionId);
     if (!sub) throw new Error("unknown subscription");
-    sub.seats = seats;
+    if (change.seats !== undefined) sub.seats = change.seats;
+    if (change.plan !== undefined) sub.plan = change.plan;
     await emitDevBillingEvent(origin, subEvent(sub, "subscription.updated"));
   },
 
@@ -98,7 +101,7 @@ export const devBillingProvider: BillingProvider = {
   async listInvoices(workspaceId) {
     return state()
       .invoices.filter((invoice) => invoice.workspaceId === workspaceId)
-      .map(({ id, createdAt, amountMinor, currency, status, seats, period }) => ({ id, createdAt, amountMinor, currency, status, seats, period }))
+      .map(({ id, createdAt, amountMinor, currency, status, plan, seats, period }) => ({ id, createdAt, amountMinor, currency, status, plan, seats, period }))
       .reverse();
   },
 

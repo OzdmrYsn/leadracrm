@@ -26,8 +26,8 @@ async function serve(request: Request, ctx: RouteContext<"/api/dev/billing/[...p
     if (path[0] === "session" && path[1] && request.method === "GET") {
       const session = devCheckoutSession(path[1]);
       if (!session) return new Response(null, { status: 404 });
-      const { seats, period, amountMinor, currency, status } = session;
-      return Response.json({ seats, period, amountMinor, currency, status });
+      const { plan, seats, period, amountMinor, currency, status } = session;
+      return Response.json({ plan, seats, period, amountMinor, currency, status });
     }
     if (path[0] === "settle" && request.method === "POST") {
       const input = await readBody(request, settleSchema);
@@ -52,7 +52,7 @@ async function serve(request: Request, ctx: RouteContext<"/api/dev/billing/[...p
       }
       // İmzası tutmayan bir bildirim: reddedilmelidir.
       const sub = devSubscription(workspaceId);
-      return Response.json({ status: await emitDevBillingEvent(origin, { type: "subscription.activated", workspaceId, seats: 500, period: "year", subscriptionId: sub?.id ?? "sub_sahte", currentPeriodEnd: new Date(Date.now() + 9e10).toISOString() }, { signature: "sahte-imza" }) });
+      return Response.json({ status: await emitDevBillingEvent(origin, { type: "subscription.activated", workspaceId, plan: "pro", seats: 500, period: "year", subscriptionId: sub?.id ?? "sub_sahte", currentPeriodEnd: new Date(Date.now() + 9e10).toISOString() }, { signature: "sahte-imza" }) });
     }
     return new Response(null, { status: 404 });
   });

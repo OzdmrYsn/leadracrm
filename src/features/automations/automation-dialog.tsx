@@ -11,35 +11,14 @@ import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/toggle";
 import { fill, useI18n } from "@/i18n";
 import { errorText } from "@/lib/errors";
-import { useCreateAutomation, useUpdateAutomation } from "@/lib/hooks";
+import { useCreateAutomation, useFields, useSourceOptions, useUpdateAutomation } from "@/lib/hooks";
 import type { Automation, AutomationAction, AutomationEvent, AutomationInput, Id, Pipeline, Session, Stage, Tag } from "@/lib/types";
-import { DUE_OPTIONS, dueLabel } from "./summary";
+import { buildConditions, CheckList, ConditionsEditor, toDraft, type ConditionLookup, type DraftCondition } from "./conditions-editor";
+import { DELAY_OPTIONS, delayLabel, DUE_OPTIONS, dueLabel } from "./summary";
 
 type Kind = AutomationAction["kind"];
 const KINDS: Kind[] = ["change_responsible", "add_task", "change_stage", "edit_tags"];
 const LEAD = "lead";
-
-/** Seçenekleri işaret kutularıyla seçtirir: ince çerçeveli bir kutuda, satırlar arası çizgiyle. */
-function CheckList({ legend, items, selected, onChange }: { legend: string; items: Array<{ id: Id; name: string }>; selected: Id[]; onChange: (next: Id[]) => void }) {
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-1.5">
-      <legend className="pb-1.5 text-sm font-medium text-fg">{legend}</legend>
-      <ul className="flex max-h-44 flex-col divide-y overflow-y-auto rounded-md border bg-bg">
-        {items.map((item) => (
-          <li key={item.id}>
-            <label className="flex min-h-9 cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm text-fg transition-colors hover:bg-surface">
-              <Checkbox
-                checked={selected.includes(item.id)}
-                onCheckedChange={(checked) => onChange(checked === true ? [...selected, item.id] : selected.filter((id) => id !== item.id))}
-              />
-              <span className="min-w-0 truncate">{item.name}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
-  );
-}
 
 function AutomationForm({
   formId,
@@ -51,6 +30,7 @@ function AutomationForm({
   automation,
   preset,
   tags,
+  lookup,
   onDone,
 }: {
   formId: string;
@@ -63,19 +43,23 @@ function AutomationForm({
   /** Hazır tarif: yeni tetikleyicinin alanları bununla dolu açılır; kayıt yine yeni tetikleyici olarak yapılır. */
   preset?: AutomationInput;
   tags: Tag[];
+  lookup: ConditionLookup;
   onDone: () => void;
 }) {
   const { t } = useI18n();
   const a = t.automations;
   const modeId = useId();
   // Gelen talepler aşamasına lead taşınamaz; orada yalnız "oluşturuldu" olayı anlamlıdır.
-  const events: AutomationEvent[] = stage.kind === "incoming" ? ["lead_created"] : ["lead_created", "stage_entered"];
+  const events: AutomationEvent[] = stage.kind === "incoming" ? ["lead_created"] : ["entered_or_created", "stage_entered", "lead_created"];
   const targets = pipeline.stages.filter((item) => item.kind !== "incoming" && item.id !== stage.id).sort((x, y) => x.sort - y.sort);
   const current = automation;
   // Alanların ilk değerleri: düzenlenen tetikleyici, yoksa seçilen tarif.
   const seed: AutomationAction & { onEvent?: AutomationEvent } | undefined = automation ?? preset;
 
-  const [onEvent, setOnEvent] = useState<AutomationEvent>(seed?.onEvent ?? "lead_created");
+  const [onEvent, setOnEvent] = useState<AutomationEvent>(seed?.onEvent && events.includes(seed.onEvent) ? seed.onEvent : events[0]);
+  const [delay, setDelay] = useState(String(automation?.delaySeconds ?? preset?.delaySeconds ?? 0));
+  const [drafts, setDrafts] = useState<DraftCondition[]>((automation?.conditions ?? preset?.conditions ?? []).map(toDraft));
+  const [applyNow, setApplyNow] = useState(false);
   const [kind, setKind] = useState<Kind>(seed?.kind ?? "change_responsible");
   const [mode, setMode] = useState<"user" | "round_robin">(seed?.kind === "change_responsible" ? seed.settings.mode : "round_robin");
   const [userId, setUserId] = useState<Id>(seed?.kind === "change_responsible" && seed.settings.mode === "user" ? seed.settings.userId : session.user.id);
@@ -114,14 +98,20 @@ function AutomationForm({
       setError(built);
       return;
     }
+    const conditions = buildConditions(drafts, t);
+    if (typeof conditions === "string") {
+      setError(conditions);
+      return;
+    }
     setError(null);
-    const input = { stageId: stage.id, onEvent, ...built };
+    const input = { stageId: stage.id, onEvent, conditions, delaySeconds: Number(delay), ...built, ...(applyNow ? { applyToExisting: true } : {}) };
     const options = { onSuccess: onDone, onError: (problem: unknown) => setError(errorText(problem, t)) };
     if (current) update.mutate({ id: current.id, ...input, isActive: current.isActive }, options);
     else create.mutate(input, options);
   }
 
   const dueOptions = [...new Set([...DUE_OPTIONS, Number(due)])].sort((x, y) => x - y);
+  const delayOptions = [...new Set([...DELAY_OPTIONS, Number(delay)])].sort((x, y) => x - y);
 
   return (
     <form id={formId} onSubmit={submit} noValidate className="flex flex-col gap-5">
@@ -131,14 +121,22 @@ function AutomationForm({
         </Notice>
       ) : null}
 
-      <Field id="automation-event" label={a.when}>
-        <Select
-          id="automation-event"
-          value={onEvent}
-          onValueChange={(next) => setOnEvent(next as AutomationEvent)}
-          options={events.map((item) => ({ value: item, label: a.events[item] }))}
-        />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Field id="automation-event" label={a.when}>
+          <Select
+            id="automation-event"
+            value={onEvent}
+            onValueChange={(next) => setOnEvent(next as AutomationEvent)}
+            options={events.map((item) => ({ value: item, label: a.events[item] }))}
+          />
+        </Field>
+        <Field id="automation-delay" label={a.delay}>
+          <Select id="automation-delay" value={delay} onValueChange={setDelay} options={delayOptions.map((seconds) => ({ value: String(seconds), label: delayLabel(seconds, t) }))} />
+        </Field>
+      </div>
+      {Number(delay) > 0 ? <p className="-mt-3 text-xs text-muted">{a.delayHint}</p> : null}
+
+      <ConditionsEditor drafts={drafts} lookup={lookup} onChange={setDrafts} />
 
       {/* Eylem ve ayarları tek bir gri kutuda: önce ne yapılacağı, altında o eylemin ayrıntıları. */}
       <div className="flex flex-col gap-4 rounded-lg border bg-surface p-4">
@@ -220,8 +218,35 @@ function AutomationForm({
           )
         ) : null}
       </div>
+
+      <label className="flex cursor-pointer items-start gap-2.5 text-sm text-fg">
+        <Checkbox checked={applyNow} onCheckedChange={(checked) => setApplyNow(checked === true)} className="mt-0.5" />
+        <span className="flex flex-col gap-0.5">
+          <span>{a.applyExisting}</span>
+          <span className="text-xs text-muted">{fill(a.applyExistingHint, { stage: stage.name })}</span>
+        </span>
+      </label>
     </form>
   );
+}
+
+/** Koşul düzenleyicisinin seçenekleri: etiketler, kişiler, alanlar ve kaynaklar (kanallar, lead kapıları, aktarma, elle). */
+export function useConditionLookup(ws: string, session: Session | undefined, tags: Tag[]): ConditionLookup {
+  const { t } = useI18n();
+  const fields = useFields(ws, "lead");
+  const sources = useSourceOptions(ws);
+  return {
+    tags,
+    users: session?.users ?? [],
+    fields: fields.data ?? [],
+    sources: [
+      ...(sources.data ?? []).map((source) => ({ key: source.key, label: source.channelKind ? `${t.chat.channel[source.channelKind]}: ${source.name}` : source.name })),
+      { key: "import", label: t.automations.conditions.sourceImport },
+      { key: "manual", label: t.automations.conditions.sourceManual },
+    ],
+    currency: session?.workspace.currency ?? "TRY",
+    locale: session?.workspace.locale ?? "tr-TR",
+  };
 }
 
 /** Tetikleyici ekleme ve düzenleme penceresi. Aşama sabittir: tetikleyici, eklendiği aşamaya aittir. */
@@ -253,6 +278,7 @@ export function AutomationDialog({
   // Gönderim durumu pencerede tutulur: düğmeler pencerenin alt şeridindedir, form'a id ile bağlanır.
   const create = useCreateAutomation(ws);
   const update = useUpdateAutomation(ws);
+  const lookup = useConditionLookup(ws, session, tags);
   return (
     <Dialog
       title={automation ? t.automations.editTitle : t.automations.newTitle}
@@ -282,6 +308,7 @@ export function AutomationDialog({
         automation={automation}
         preset={preset}
         tags={tags}
+        lookup={lookup}
         onDone={() => onOpenChange(false)}
       />
     </Dialog>

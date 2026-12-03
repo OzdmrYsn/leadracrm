@@ -7,8 +7,9 @@ import { Notice } from "@/components/ui/feedback";
 import { fill } from "@/i18n/fill";
 import { tr } from "@/i18n/tr";
 import { formatMoney } from "@/lib/format";
+import type { PaidPlan } from "@/lib/plans";
 
-type Session = { seats: number; period: "month" | "year"; amountMinor: number; currency: string; status: "open" | "paid" | "declined" };
+type Session = { plan: PaidPlan; seats: number; period: "month" | "year"; amountMinor: number; currency: string; status: "open" | "paid" | "declined" };
 
 /** Ödeme taklidinin sayfası: gerçek sağlayıcının ödeme sayfasının yerini tutar. Kart sorulmaz, para çekilmez. */
 export function DevCheckout({ sessionId }: { sessionId: string }) {
@@ -50,6 +51,10 @@ export function DevCheckout({ sessionId }: { sessionId: string }) {
             <p className="text-sm text-fg">{t.closed}</p>
           ) : (
             <dl className="flex flex-col divide-y overflow-hidden rounded-xl border text-sm">
+              <div className="flex items-baseline justify-between gap-4 px-4 py-3">
+                <dt className="text-muted">{tr.billing.plan}</dt>
+                <dd className="font-medium text-fg">{tr.plans.names[session.plan]}</dd>
+              </div>
               <div className="flex items-baseline justify-between gap-4 px-4 py-3">
                 <dt className="text-muted">{tr.billing.seats}</dt>
                 <dd className="font-medium text-fg tabular-nums">{session.seats}</dd>

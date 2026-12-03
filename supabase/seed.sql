@@ -138,3 +138,12 @@ insert into contacts (id, workspace_id, name, responsible_user_id) values ('6fb5
 insert into leads (id, workspace_id, name, price_minor, currency, pipeline_id, stage_id, responsible_user_id) values ('b923ffc4-0a12-5fc6-930c-0770a3c250ec', 'e0842142-3c94-564b-8637-876577678f4c', 'Gizli teklif', 9900000, 'TRY', 'e8e73400-94d9-5515-a69c-84f99995ef79', 'f61a7c47-a4f2-52e3-88ba-d7d70998e636', 'aa9dbb61-4db1-537c-bfdf-a60db7e4b676');
 insert into lead_contacts (workspace_id, lead_id, contact_id, is_main) values ('e0842142-3c94-564b-8637-876577678f4c', 'b923ffc4-0a12-5fc6-930c-0770a3c250ec', '6fb5d42e-09aa-546c-ae31-53c046575500', true);
 update profiles set lang = 'tr', timezone = 'Europe/Istanbul';
+
+-- Kaynaklar: her kanalın kaydı; konuşması olan lead'in kaynağı ilk konuşmasının kanalıdır (göçteki eşlemeyle aynı).
+insert into sources (workspace_id, kind, name, channel_id)
+select workspace_id, case when kind = 'livechat' then 'chat_button' else 'channel' end, name, id from channels
+on conflict (channel_id) where channel_id is not null do nothing;
+update leads l set source_id = s.id
+from (select distinct on (lead_id) lead_id, channel_id from conversations where lead_id is not null order by lead_id, created_at, id) first_conversation
+join sources s on s.channel_id = first_conversation.channel_id
+where l.id = first_conversation.lead_id;

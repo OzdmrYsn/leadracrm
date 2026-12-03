@@ -132,7 +132,7 @@ export function NewPipelineDialog({
 /* ---------- Pipeline düzenleme ---------- */
 
 /** Aşamanın rengi: panodaki sütun başlığında olduğu gibi açık halka içinde koyu nokta. */
-function StageDot({ color }: { color: StageColor }) {
+export function StageDot({ color }: { color: StageColor }) {
   return (
     <span aria-hidden className="flex size-5 shrink-0 items-center justify-center rounded-pill" style={{ background: `var(--stage-${color})` }}>
       <span className="size-2.5 rounded-pill" style={{ background: `var(--stage-strong-${color})` }} />
@@ -146,7 +146,7 @@ function StageDot({ color }: { color: StageColor }) {
  */
 const ghostNames = "[&_input]:border-transparent [&_input]:bg-transparent [&_input]:shadow-none [&_input:disabled]:border-transparent [&_input:disabled]:bg-transparent";
 
-function ColorButton({ stage, disabled, onPick }: { stage: Stage; disabled?: boolean; onPick: (color: StageColor) => void }) {
+export function ColorButton({ stage, disabled, onPick }: { stage: Stage; disabled?: boolean; onPick: (color: StageColor) => void }) {
   const { t } = useI18n();
   return (
     <Popover

@@ -1,5 +1,6 @@
 // Bir isteğin veritabanı bağlamı: oturumdaki kullanıcı, çalışma alanı ve açık işlem.
 import { effectiveState, isReadOnly, MAX_SEATS, type BillingPeriod, type SubscriptionState } from "@/lib/billing";
+import type { PlanKey } from "@/lib/plans";
 import type { DateFormat, Id, Rights, TimeFormat, User, Workspace } from "@/lib/types";
 import { currentUserId } from "../auth";
 import { asUser, type Tx } from "../db";
@@ -11,6 +12,7 @@ export type Ctx = {
   ws: { id: Id; slug: string; name: string; currency: string; locale: string; timezone: string; timeFormat: TimeFormat; dateFormat: DateFormat };
   /** Abonelik: etkin durum ve koltuk sayısı. readOnly ise bu işlem veritabanına yazamaz. */
   subscription: {
+    plan: PlanKey;
     state: SubscriptionState;
     readOnly: boolean;
     seats: number;
@@ -56,6 +58,7 @@ export async function inWorkspace<T>(slug: string, work: (ctx: Ctx) => Promise<T
         groupId: Id | null;
         rights: unknown;
         subStatus: string | null;
+        subPlan: PlanKey | null;
         subSeats: number | null;
         subPeriod: BillingPeriod | null;
         trialEndsAt: string | null;
@@ -66,7 +69,7 @@ export async function inWorkspace<T>(slug: string, work: (ctx: Ctx) => Promise<T
     >`
       select w.id, w.slug, w.name, w.currency, w.language, w.country, w.timezone, w.time_format, w.date_format, m.is_admin, p.full_name, p.email, m.group_id,
         case when m.role_id is not null then r.rights else m.rights end as rights,
-        s.status as sub_status, s.seats as sub_seats, s.billing_period as sub_period, s.trial_ends_at, s.current_period_end,
+        s.status as sub_status, s.plan as sub_plan, s.seats as sub_seats, s.billing_period as sub_period, s.trial_ends_at, s.current_period_end,
         s.cancel_at_period_end, s.provider_subscription_id
       from workspaces w
       join workspace_members m on m.workspace_id = w.id and m.user_id = ${userId} and m.is_active
@@ -94,6 +97,7 @@ export async function inWorkspace<T>(slug: string, work: (ctx: Ctx) => Promise<T
         dateFormat: row.dateFormat,
       },
       subscription: {
+        plan: row.subPlan ?? "trial",
         state,
         readOnly,
         seats: row.subSeats ?? MAX_SEATS,

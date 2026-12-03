@@ -10,6 +10,7 @@ import { DataError, isUuid, notFound } from "../errors";
 import { toChannel, type ChannelRow } from "./channels";
 import { ingestMessage } from "./chat";
 import { inWorkspace, requireAdmin, type Ctx } from "./ctx";
+import { requireChannelRoom } from "./limits";
 
 /** Ziyaretçi kimliği tarayıcıda üretilir (en az 128 bit); biçimi burada sınırlanır. */
 export const VISITOR_ID = /^[A-Za-z0-9_-]{22,64}$/;
@@ -38,6 +39,7 @@ export function enableLiveChat(ws: string, input: { title: string; greeting: str
     const [{ count }] = await ctx.sql<Array<{ count: number }>>`
       select count(*)::int as count from channels where workspace_id = ${ctx.ws.id} and kind = 'livechat' and status <> 'disconnected'`;
     if (count >= MAX_WIDGETS) throw new DataError(422, "widget_limit");
+    await ctx.system(() => requireChannelRoom(ctx.sql, ctx.ws.id));
     const publicId = randomBytes(16).toString("base64url");
     const [row] = await ctx.sql<ChannelRow[]>`
       insert into channels (workspace_id, kind, name, external_account_id, status, pipeline_id, settings, connected_at, created_by)
